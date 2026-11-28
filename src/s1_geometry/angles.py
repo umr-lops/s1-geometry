@@ -112,8 +112,8 @@ _R_S_BOX = (R_S_MIN_KM - 40.0, R_S_MAX_KM + 40.0)
 #: Incidence sensitivity to the satellite distance (deg per km).
 INCIDENCE_DEG_PER_KM_R_S = 0.06
 
-#: Empirical angle uncertainty (deg, 68th percentile of |s1-geometry - ESA L2
-#: OCN|), IW calibration (448 scenes, 203,000 OCN cells): ``(incidence,
+#: Empirical angle uncertainty (deg, 68th percentile of the absolute s1-geometry - ESA L2
+#: OCN difference), IW calibration (448 scenes, 203,000 OCN cells): ``(incidence,
 #: elevation)`` per case.  Regular estimates by absolute latitude (upper bounds,
 #: deg); points beyond the far range line (``dfrac > 1``); coarse estimates.
 UNCERTAINTY_BY_LATITUDE = ((65.0, 0.9, 0.9), (74.0, 1.1, 1.05), (90.0, 1.3, 1.15))
