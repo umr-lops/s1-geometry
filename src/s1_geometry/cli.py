@@ -175,6 +175,8 @@ def main(argv: list[str] | None = None) -> int:
                 "elevation_deg": result.elevation_deg,
                 "coarse": result.coarse,
                 "r_s_offset_km": result.r_s_offset_km,
+                "incidence_uncertainty_deg": result.incidence_uncertainty_deg,
+                "elevation_uncertainty_deg": result.elevation_uncertainty_deg,
             }, indent=2))
         else:
             print(f"mode: {result.mode}")
@@ -187,6 +189,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"r_s_km: {result.r_s_km:.2f}")
             print(f"incidence_deg: {result.incidence_deg:.3f}")
             print(f"elevation_deg: {result.elevation_deg:.3f}")
+            print(f"incidence_uncertainty_deg: {result.incidence_uncertainty_deg:.2f}")
+            print(f"elevation_uncertainty_deg: {result.elevation_uncertainty_deg:.2f}")
             if result.coarse:
                 print(f"coarse: r_s {result.r_s_offset_km:.1f} km outside the band")
     elif args.command == "wv":
