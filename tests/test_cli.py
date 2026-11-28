@@ -74,6 +74,7 @@ def test_angles_inline_geojson_json_output(capsys):
     assert set(result) == {
         "mode", "beam", "ref_lon", "ref_lat", "dfrac",
         "swath_width_km", "r_s_km", "incidence_deg", "elevation_deg", "coarse", "r_s_offset_km",
+        "incidence_uncertainty_deg", "elevation_uncertainty_deg",
     }
     assert result["beam"] is None  # IW: no SM beam
     # radar elevation = off-nadir (ESA OCN convention), not 90 - incidence

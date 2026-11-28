@@ -53,10 +53,24 @@ catalogue polygon, not the orbit, leaves the band.  With ``coarse=True`` the
 satellite distance inverted within the search box (the band +/- 40 km) is
 clamped to the nearest band edge and the angles are computed anyway; the
 result carries ``coarse=True`` and ``r_s_offset_km``, the distance (km) of the
-footprint-equivalent satellite distance outside the band.  The incidence
-changes by about 0.06 deg per km of satellite distance, so
-``0.06 * r_s_offset_km`` deg is an order of magnitude of the extra error.
-Widths outside the search box, and SM, still raise.
+footprint-equivalent satellite distance outside the band.  Coarse estimates
+are clearly less accurate than regular ones (about 3.9 deg against 0.9 to
+1.3 deg, see the uncertainty below), whatever the offset: these footprints are
+mostly near the polar turn, where their shape, not the offset, limits the
+estimate.  Widths outside the search box, and SM, still raise.
+
+**Uncertainty** (``incidence_uncertainty_deg`` / ``elevation_uncertainty_deg``).
+Each estimate carries an empirical 1-sigma-like uncertainty: the 68th
+percentile of the absolute difference to the ESA L2 OCN ``owiIncidenceAngle``
+/ ``owiElevationAngle`` of the same cells (see :func:`angle_uncertainty_deg`).
+It was calibrated on 203,000 OCN cells of 448 IW scenes (S1A/S1C/S1D,
+2023-2026, all latitudes; split-half check: 68.7 % of the other half within
+it).  It includes the footprint-equivalent orbit distance error, the
+footprint shape and the model; it grows towards the polar turn, for coarse
+estimates and beyond the far range line.  Against OCN the incidence is also
+biased by about -0.7 deg below 65 deg of latitude (not corrected).  EW uses
+the IW calibration (not validated); SM adds its intrinsic 0.8 deg altitude
+ambiguity in quadrature.
 """
 
 from __future__ import annotations
@@ -95,9 +109,18 @@ R_S_REF_SM_KM = R_E_KM + 0.5 * (697.6 + 725.8)
 #: rotated-ring fallback).
 _R_S_BOX = (R_S_MIN_KM - 40.0, R_S_MAX_KM + 40.0)
 
-#: Incidence sensitivity to the satellite distance (deg per km), the order of
-#: magnitude used to describe a coarse estimate (see ``coarse=True``).
+#: Incidence sensitivity to the satellite distance (deg per km).
 INCIDENCE_DEG_PER_KM_R_S = 0.06
+
+#: Empirical angle uncertainty (deg, 68th percentile of the absolute s1-geometry - ESA L2
+#: OCN difference), IW calibration (448 scenes, 203,000 OCN cells): ``(incidence,
+#: elevation)`` per case.  Regular estimates by absolute latitude (upper bounds,
+#: deg); points beyond the far range line (``dfrac > 1``); coarse estimates.
+UNCERTAINTY_BY_LATITUDE = ((65.0, 0.9, 0.9), (74.0, 1.1, 1.05), (90.0, 1.3, 1.15))
+UNCERTAINTY_BEYOND_FAR = (3.0, 2.7)
+UNCERTAINTY_COARSE = (3.9, 3.4)
+#: SM intrinsic incidence ambiguity (deg) over the altitude band, added in quadrature.
+SM_ALTITUDE_AMBIGUITY_DEG = 0.8
 
 #: Across-track width separation (km) below which the two candidate range-line
 #: families are a "knife-edge" for the orbit-direction rule: the width
@@ -198,8 +221,10 @@ class S1Angles:
         band (only with ``coarse=True``); the angles are then coarser.
     r_s_offset_km:
         Distance (km) of the footprint-equivalent satellite distance outside
-        the documented band; 0 for a regular estimate.  About
-        ``0.06 * r_s_offset_km`` deg of extra incidence error.
+        the documented band; 0 for a regular estimate.
+    incidence_uncertainty_deg, elevation_uncertainty_deg:
+        Empirical 1-sigma-like uncertainty (deg) of :attr:`incidence_deg` and
+        :attr:`elevation_deg`, see :func:`angle_uncertainty_deg`.
     """
 
     mode: str
@@ -214,6 +239,8 @@ class S1Angles:
     beam: str | None = None
     coarse: bool = False
     r_s_offset_km: float = 0.0
+    incidence_uncertainty_deg: float | None = None
+    elevation_uncertainty_deg: float | None = None
 
 
 # --------------------------------------------------------------------------- #
@@ -455,6 +482,32 @@ def _orbit_range_line_family(ring) -> str:
     ns_std = abs(v1[1] - v0[1]) + abs(v3[1] - v2[1])
     ns_rot = abs(v2[1] - v1[1]) + abs(v0[1] - v3[1])
     return "standard" if ns_std > ns_rot else "rotated"
+
+
+def angle_uncertainty_deg(
+    ref_lat: float, dfrac: float, coarse: bool = False, mode: str = "IW",
+) -> tuple[float, float]:
+    """Empirical ``(incidence, elevation)`` uncertainty (deg) of an estimate.
+
+    The 68th percentile of the absolute difference between s1-geometry and the
+    ESA L2 OCN ``owiIncidenceAngle`` / ``owiElevationAngle`` (IW, 448 scenes,
+    203,000 cells, all latitudes): :data:`UNCERTAINTY_COARSE` for a coarse
+    estimate, :data:`UNCERTAINTY_BEYOND_FAR` for a point beyond the far range
+    line (``dfrac > 1``), otherwise :data:`UNCERTAINTY_BY_LATITUDE` at
+    ``|ref_lat|``.  EW uses the IW values (not validated); SM adds
+    :data:`SM_ALTITUDE_AMBIGUITY_DEG` in quadrature.
+    """
+    if coarse:
+        inc, ele = UNCERTAINTY_COARSE
+    elif dfrac > 1.0:
+        inc, ele = UNCERTAINTY_BEYOND_FAR
+    else:
+        alat = abs(float(ref_lat))
+        inc, ele = next((i, e) for bound, i, e in UNCERTAINTY_BY_LATITUDE if alat <= bound)
+    if str(mode).upper() == "SM":
+        inc = math.hypot(inc, SM_ALTITUDE_AMBIGUITY_DEG)
+        ele = math.hypot(ele, SM_ALTITUDE_AMBIGUITY_DEG)
+    return inc, ele
 
 
 def _band_offset_km(r_s: float) -> float:
@@ -764,6 +817,8 @@ def estimate_incidence_elevation(
     # The radar elevation angle (ESA OCN convention) is the off-nadir angle
     # sigma: the triangle angle sum gives sigma = incidence - gamma exactly.
     out_beam = (beam or "S3").upper() if resolved_mode == "SM" else None
+    inc_u, ele_u = angle_uncertainty_deg(
+        float(ref_lat), dfrac, coarse=r_s_offset > 0.0, mode=resolved_mode)
     return S1Angles(
         mode=resolved_mode,
         ref_lon=float(ref_lon),
@@ -777,6 +832,8 @@ def estimate_incidence_elevation(
         beam=out_beam,
         coarse=r_s_offset > 0.0,
         r_s_offset_km=r_s_offset,
+        incidence_uncertainty_deg=inc_u,
+        elevation_uncertainty_deg=ele_u,
     )
 
 

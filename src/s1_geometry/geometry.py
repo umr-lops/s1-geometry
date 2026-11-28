@@ -70,6 +70,9 @@ class S1Geometry:
         and how far (km) the footprint-equivalent satellite distance was
         outside the documented band (see
         :func:`~s1_geometry.angles.estimate_incidence_elevation`).
+    incidence_uncertainty_deg, elevation_uncertainty_deg:
+        IW / EW / SM: empirical uncertainty (deg) of the angles (see
+        :func:`~s1_geometry.angles.angle_uncertainty_deg`); ``None`` otherwise.
     """
 
     orbit_direction: str
@@ -84,6 +87,8 @@ class S1Geometry:
     r_s_km: float | None = None
     coarse: bool = False
     r_s_offset_km: float = 0.0
+    incidence_uncertainty_deg: float | None = None
+    elevation_uncertainty_deg: float | None = None
 
 
 def _estimate_wv_geometry(sar_polygon, ref_lon, ref_lat, r_s_km, orbit_direction):
@@ -197,4 +202,6 @@ def estimate_geometry(
         r_s_km=angles.r_s_km,
         coarse=angles.coarse,
         r_s_offset_km=angles.r_s_offset_km,
+        incidence_uncertainty_deg=angles.incidence_uncertainty_deg,
+        elevation_uncertainty_deg=angles.elevation_uncertainty_deg,
     )

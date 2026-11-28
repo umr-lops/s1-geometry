@@ -507,3 +507,40 @@ def test_estimate_geometry_passes_coarse():
     geometry = estimate_geometry(POLAR_TURN_IW_RING, clat, "IW", clon, coarse=True)
     assert geometry.coarse and geometry.r_s_offset_km > 0.0
     assert geometry.incidence_deg is not None
+
+
+# --------------------------------------------------------------------------- #
+# Empirical uncertainty
+# --------------------------------------------------------------------------- #
+def test_angle_uncertainty_table():
+    from s1_geometry import angle_uncertainty_deg
+    from s1_geometry.angles import (
+        UNCERTAINTY_BEYOND_FAR,
+        UNCERTAINTY_BY_LATITUDE,
+        UNCERTAINTY_COARSE,
+    )
+
+    assert angle_uncertainty_deg(30.0, 0.5) == UNCERTAINTY_BY_LATITUDE[0][1:]
+    assert angle_uncertainty_deg(-70.0, 0.5) == UNCERTAINTY_BY_LATITUDE[1][1:]
+    assert angle_uncertainty_deg(78.0, 0.5) == UNCERTAINTY_BY_LATITUDE[2][1:]
+    assert angle_uncertainty_deg(30.0, 1.05) == UNCERTAINTY_BEYOND_FAR
+    assert angle_uncertainty_deg(30.0, 1.05, coarse=True) == UNCERTAINTY_COARSE
+    inc, ele = angle_uncertainty_deg(30.0, 0.5, mode="SM")
+    assert inc == pytest.approx(math.hypot(UNCERTAINTY_BY_LATITUDE[0][1], 0.8))
+    # grows towards the pole, and coarse > beyond-far > regular
+    regular = [angle_uncertainty_deg(lat, 0.5)[0] for lat in (10, 70, 78)]
+    assert regular == sorted(regular)
+    assert UNCERTAINTY_COARSE[0] > UNCERTAINTY_BEYOND_FAR[0] > max(regular)
+
+
+def test_estimates_carry_their_uncertainty():
+    clon, clat = _center(ASC_RING)
+    angles = estimate_incidence_elevation(ASC_RING, clon, clat, "IW")
+    assert (angles.incidence_uncertainty_deg, angles.elevation_uncertainty_deg) == (0.9, 0.9)
+    plon, plat = _center(POLAR_TURN_IW_RING)
+    coarse = estimate_incidence_elevation(POLAR_TURN_IW_RING, plon, plat, "IW", coarse=True)
+    assert coarse.incidence_uncertainty_deg == 3.9 and coarse.elevation_uncertainty_deg == 3.4
+    from s1_geometry import estimate_geometry
+
+    geometry = estimate_geometry(POLAR_TURN_IW_RING, plat, "IW", plon, coarse=True)
+    assert geometry.incidence_uncertainty_deg == 3.9
