@@ -65,6 +65,11 @@ class S1Geometry:
         Satellite geocentric distance (km) used for the angles (IW / EW: the
         footprint-width inversion; WV: the given or orbit-model value), or
         ``None`` when :attr:`mode` is ``None``.
+    coarse, r_s_offset_km:
+        IW / EW with ``coarse=True``: whether the angles are a coarse estimate
+        and how far (km) the footprint-equivalent satellite distance was
+        outside the documented band (see
+        :func:`~s1_geometry.angles.estimate_incidence_elevation`).
     """
 
     orbit_direction: str
@@ -77,6 +82,8 @@ class S1Geometry:
     elevation_deg: float | None = None
     subswath: int | None = None
     r_s_km: float | None = None
+    coarse: bool = False
+    r_s_offset_km: float = 0.0
 
 
 def _estimate_wv_geometry(sar_polygon, ref_lon, ref_lat, r_s_km, orbit_direction):
@@ -111,6 +118,7 @@ def estimate_geometry(
     *,
     r_s_km: float | None = None,
     orbit_direction: str | None = None,
+    coarse: bool = False,
 ) -> S1Geometry:
     """Estimate the geometric quantities of a Sentinel-1 acquisition.
 
@@ -140,6 +148,10 @@ def estimate_geometry(
         SM beam (``"S1"`` to ``"S6"``, default ``"S3"``), used only when
         ``mode="SM"``.  The SM chain is spec-based (documented off-nadir
         bands) and not validated against ESA L2 data.
+    coarse:
+        IW / EW only: return coarse angles for a footprint whose width is just
+        outside the documented band instead of raising (see
+        :func:`~s1_geometry.angles.estimate_incidence_elevation`).
     r_s_km, orbit_direction:
         ``mode="WV"`` only: the satellite geocentric distance (km) and the
         pass direction; both default to the metadata-only orbit model (see
@@ -172,7 +184,7 @@ def estimate_geometry(
     if mode is None:
         return geometry
     angles = estimate_incidence_elevation(
-        sar_polygon, ref_lon, ref_lat, mode, beam)
+        sar_polygon, ref_lon, ref_lat, mode, beam, coarse=coarse)
     return S1Geometry(
         orbit_direction=orbit,
         ref_lat=float(ref_lat),
@@ -183,4 +195,6 @@ def estimate_geometry(
         incidence_deg=angles.incidence_deg,
         elevation_deg=angles.elevation_deg,
         r_s_km=angles.r_s_km,
+        coarse=angles.coarse,
+        r_s_offset_km=angles.r_s_offset_km,
     )

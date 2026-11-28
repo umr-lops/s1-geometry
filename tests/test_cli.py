@@ -5,7 +5,7 @@ import json
 import pytest
 
 from s1_geometry.cli import main
-from tests.rings import ASC_RING, DESC_RING, EW_RING, USER_DESC_RING_CW
+from tests.rings import ASC_RING, DESC_RING, EW_RING, POLAR_TURN_IW_RING, USER_DESC_RING_CW
 
 
 def test_heading_inline_geojson(capsys):
@@ -73,7 +73,7 @@ def test_angles_inline_geojson_json_output(capsys):
     assert result["mode"] == "IW"
     assert set(result) == {
         "mode", "beam", "ref_lon", "ref_lat", "dfrac",
-        "swath_width_km", "r_s_km", "incidence_deg", "elevation_deg",
+        "swath_width_km", "r_s_km", "incidence_deg", "elevation_deg", "coarse", "r_s_offset_km",
     }
     assert result["beam"] is None  # IW: no SM beam
     # radar elevation = off-nadir (ESA OCN convention), not 90 - incidence
@@ -100,3 +100,15 @@ def test_angles_rejects_an_ew_ring_passed_as_iw(capsys):
 def test_angles_rejects_an_unreadable_polygon(capsys):
     with pytest.raises(SystemExit):
         main(["angles", "not-a-polygon-and-not-a-file", "--lon", "0.0", "--lat", "0.0"])
+
+
+def test_angles_coarse_flag(capsys):
+    polygon = json.dumps({"type": "Polygon", "coordinates": [POLAR_TURN_IW_RING]})
+    with pytest.raises(SystemExit):
+        main(["angles", polygon, "--lon", "89.4", "--lat", "-67.45"])
+    capsys.readouterr()
+    assert main(["angles", polygon, "--lon", "89.4", "--lat", "-67.45", "--coarse", "--json"]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["coarse"] is True and out["r_s_offset_km"] > 0.0
+    assert main(["angles", polygon, "--lon", "89.4", "--lat", "-67.45", "--coarse"]) == 0
+    assert "coarse: r_s" in capsys.readouterr().out

@@ -87,3 +87,12 @@ SM_DESC_RING_CW = [
     (-5.974582, 41.349042), (-5.974582, 38.650958),
     (-14.966638, 38.650958),
 ]
+
+#: S1A_IW_GRDH_1SSH_20240210T141522_20240210T141547_052497_065975_BB3A.SAFE (ascending, ~67 S,
+#: near the southern polar turn), in the library's standard order: its 250.9 km width is just
+#: below the IW band (251.0 to 273.3 km), so the angles need ``coarse=True``.
+POLAR_TURN_IW_RING = [
+    (85.893784, -67.45388), (88.143066, -68.73497),
+    (93.03759, -67.410416), (90.656868, -66.19561),
+    (85.893784, -67.45388),
+]

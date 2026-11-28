@@ -38,6 +38,7 @@ from tests.rings import (
     DESC_RING,
     EW_RING,
     F512_NEAR_SQUARE_RING,
+    POLAR_TURN_IW_RING,
     USER_DESC_RING_CW,
 )
 
@@ -450,3 +451,59 @@ def test_sm_rejects_an_sm_ring_passed_as_iw():
     clon, clat = _center(ring)
     with pytest.raises(ValueError, match="does not invert"):
         estimate_incidence_elevation(ring, clon, clat, "IW")
+
+
+# --------------------------------------------------------------------------- #
+# Coarse estimates (coarse=True)
+# --------------------------------------------------------------------------- #
+def test_polar_turn_ring_is_rejected_by_default():
+    clon, clat = _center(POLAR_TURN_IW_RING)
+    with pytest.raises(ValueError, match="does not invert"):
+        estimate_incidence_elevation(POLAR_TURN_IW_RING, clon, clat, "IW")
+
+
+def test_coarse_returns_flagged_angles_for_a_ring_just_outside_the_band():
+    clon, clat = _center(POLAR_TURN_IW_RING)
+    angles = estimate_incidence_elevation(POLAR_TURN_IW_RING, clon, clat, "IW", coarse=True)
+    assert angles.coarse
+    assert 0.0 < angles.r_s_offset_km < 1.0
+    assert angles.r_s_km == pytest.approx(R_S_MIN_KM)  # clamped to the band edge
+    assert 30.0 < angles.incidence_deg < 46.5
+    near = estimate_incidence_elevation(
+        POLAR_TURN_IW_RING, 87.0, -67.6, "IW", coarse=True).incidence_deg
+    far = estimate_incidence_elevation(
+        POLAR_TURN_IW_RING, 92.0, -67.3, "IW", coarse=True).incidence_deg
+    assert near < angles.incidence_deg < far
+    assert sar_incidence_angle(POLAR_TURN_IW_RING, clon, clat, "IW", coarse=True) == \
+        pytest.approx(angles.incidence_deg)
+    assert sar_elevation_angle(POLAR_TURN_IW_RING, clon, clat, "IW", coarse=True) == \
+        pytest.approx(angles.elevation_deg)
+
+
+def test_coarse_does_not_change_regular_estimates():
+    clon, clat = _center(ASC_RING)
+    strict = estimate_incidence_elevation(ASC_RING, clon, clat, "IW")
+    coarse = estimate_incidence_elevation(ASC_RING, clon, clat, "IW", coarse=True)
+    assert strict == coarse
+    assert not coarse.coarse and coarse.r_s_offset_km == 0.0
+
+
+def test_coarse_still_rejects_widths_outside_the_search_box():
+    small_box = [(0.0, 0.0), (0.5, 0.0), (0.5, 0.5), (0.0, 0.5), (0.0, 0.0)]
+    with pytest.raises(ValueError, match="does not invert"):
+        estimate_incidence_elevation(small_box, 0.25, 0.25, "IW", coarse=True)
+
+
+def test_coarse_is_ignored_for_sm():
+    clon, clat = _center(ASC_RING)
+    with pytest.raises(ValueError):
+        estimate_incidence_elevation(ASC_RING, clon, clat, "SM", coarse=True)
+
+
+def test_estimate_geometry_passes_coarse():
+    from s1_geometry import estimate_geometry
+
+    clon, clat = _center(POLAR_TURN_IW_RING)
+    geometry = estimate_geometry(POLAR_TURN_IW_RING, clat, "IW", clon, coarse=True)
+    assert geometry.coarse and geometry.r_s_offset_km > 0.0
+    assert geometry.incidence_deg is not None
