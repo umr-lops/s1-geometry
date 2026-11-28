@@ -108,6 +108,11 @@ def main(argv: list[str] | None = None) -> int:
         help="SM beam S1..S6 (default: S3; used only with --mode SM)",
     )
     angles.add_argument(
+        "--coarse", action="store_true",
+        help="IW / EW: return coarse angles for a footprint whose width is just outside "
+             "the documented orbit-altitude band instead of failing",
+    )
+    angles.add_argument(
         "--json", action="store_true", help="print the result as a JSON object",
     )
 
@@ -154,7 +159,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             polygon = _load_polygon(args.polygon)
             result = estimate_incidence_elevation(
-                polygon, args.lon, args.lat, args.mode, args.beam)
+                polygon, args.lon, args.lat, args.mode, args.beam, coarse=args.coarse)
         except (OSError, ValueError, json.JSONDecodeError) as error:
             parser.error(f"cannot estimate the angles: {error}")
         if args.json:
@@ -168,6 +173,8 @@ def main(argv: list[str] | None = None) -> int:
                 "r_s_km": result.r_s_km,
                 "incidence_deg": result.incidence_deg,
                 "elevation_deg": result.elevation_deg,
+                "coarse": result.coarse,
+                "r_s_offset_km": result.r_s_offset_km,
             }, indent=2))
         else:
             print(f"mode: {result.mode}")
@@ -180,6 +187,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"r_s_km: {result.r_s_km:.2f}")
             print(f"incidence_deg: {result.incidence_deg:.3f}")
             print(f"elevation_deg: {result.elevation_deg:.3f}")
+            if result.coarse:
+                print(f"coarse: r_s {result.r_s_offset_km:.1f} km outside the band")
     elif args.command == "wv":
         try:
             polygon = _load_polygon(args.polygon)

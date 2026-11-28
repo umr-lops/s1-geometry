@@ -45,6 +45,18 @@ it does not depend on the heading (which sets the azimuth, not the
 incidence).  Full-swath footprints are the supported case; a partial-swath
 EW footprint whose width does not invert to an orbit altitude in the
 documented band raises :class:`ValueError`.
+
+**Coarse estimates** (``coarse=True``).  About 1 % of the IW rings (more at
+high latitude, near the polar turn) have a width a few km outside the band
+(e.g. 246 to 251 km for IW, whose band is 251.0 to 273.3 km): the simplified
+catalogue polygon, not the orbit, leaves the band.  With ``coarse=True`` the
+satellite distance inverted within the search box (the band +/- 40 km) is
+clamped to the nearest band edge and the angles are computed anyway; the
+result carries ``coarse=True`` and ``r_s_offset_km``, the distance (km) of the
+footprint-equivalent satellite distance outside the band.  The incidence
+changes by about 0.06 deg per km of satellite distance, so
+``0.06 * r_s_offset_km`` deg is an order of magnitude of the extra error.
+Widths outside the search box, and SM, still raise.
 """
 
 from __future__ import annotations
@@ -82,6 +94,10 @@ R_S_REF_SM_KM = R_E_KM + 0.5 * (697.6 + 725.8)
 #: (the result is then rejected by the band check, which triggers the
 #: rotated-ring fallback).
 _R_S_BOX = (R_S_MIN_KM - 40.0, R_S_MAX_KM + 40.0)
+
+#: Incidence sensitivity to the satellite distance (deg per km), the order of
+#: magnitude used to describe a coarse estimate (see ``coarse=True``).
+INCIDENCE_DEG_PER_KM_R_S = 0.06
 
 #: Across-track width separation (km) below which the two candidate range-line
 #: families are a "knife-edge" for the orbit-direction rule: the width
@@ -176,6 +192,14 @@ class S1Angles:
         the angle at the satellite between nadir and the line of sight, which
         equals the off-nadir angle :attr:`off_nadir_deg` (equivalently
         ``incidence - gamma``), in degrees.
+    coarse:
+        ``True`` when the footprint width did not invert to an orbit altitude
+        in the documented band and the satellite distance was clamped to the
+        band (only with ``coarse=True``); the angles are then coarser.
+    r_s_offset_km:
+        Distance (km) of the footprint-equivalent satellite distance outside
+        the documented band; 0 for a regular estimate.  About
+        ``0.06 * r_s_offset_km`` deg of extra incidence error.
     """
 
     mode: str
@@ -188,6 +212,8 @@ class S1Angles:
     off_nadir_deg: float
     elevation_deg: float
     beam: str | None = None
+    coarse: bool = False
+    r_s_offset_km: float = 0.0
 
 
 # --------------------------------------------------------------------------- #
@@ -431,7 +457,34 @@ def _orbit_range_line_family(ring) -> str:
     return "standard" if ns_std > ns_rot else "rotated"
 
 
-def _range_lines(ring) -> dict:
+def _band_offset_km(r_s: float) -> float:
+    """Distance (km) of a satellite distance outside the documented band."""
+    return max(R_S_MIN_KM - r_s, r_s - R_S_MAX_KM, 0.0)
+
+
+def _coarse_family(ring) -> tuple[str, float] | None:
+    """The range-line family whose width inverts closest to the band (IW / EW).
+
+    Used only for coarse estimates: each family's width is inverted within the
+    search box :data:`_R_S_BOX` for IW and EW, and the family (with its
+    inverted distance) nearest to the documented band is returned; ``None``
+    when no width inverts within the box.
+    """
+    v0, v1, v2, v3 = _ring_corners(ring)
+    best = None
+    for label, mid_a, mid_b in (
+        ("standard", _edge_midpoint(v0, v1), _edge_midpoint(v2, v3)),
+        ("rotated", _edge_midpoint(v1, v2), _edge_midpoint(v3, v0)),
+    ):
+        width = _spherical_km(mid_a, mid_b)
+        for mode in MODE_SIGMA:
+            r_s = solve_rs_from_width(width, R_E_KM, *mode_slant_ranges(mode))
+            if r_s is not None and (best is None or _band_offset_km(r_s) < best[2]):
+                best = (label, r_s, _band_offset_km(r_s))
+    return None if best is None else best[:2]
+
+
+def _range_lines(ring, coarse: bool = False) -> dict:
     """Identify the range lines of the SAFE ring.
 
     Returns ``{"width_km", "near_mid", "far_mid", "r_s_km", "label"}`` with
@@ -454,6 +507,13 @@ def _range_lines(ring) -> dict:
     try:
         label = _range_line_family(ring)
     except ValueError:
+        found = _coarse_family(ring) if coarse else None
+        if found is not None:
+            label = found[0]
+            mid_a, mid_b = candidates[label]
+            near, far = _near_far_from_look(ring, mid_a, mid_b)
+            return {"width_km": _spherical_km(mid_a, mid_b), "near_mid": near,
+                    "far_mid": far, "r_s_km": found[1], "label": label}
         # Re-raise with the detailed per-family widths for diagnostics.
         raise ValueError(
             "the SAFE footprint width does not invert to an orbit altitude in "
@@ -598,7 +658,7 @@ def _resolve_mode(mode: str | None) -> str:
 
 def estimate_incidence_elevation(
     sar_polygon, ref_lon: float, ref_lat: float, mode: str | None = None,
-    beam: str | None = None,
+    beam: str | None = None, coarse: bool = False,
 ) -> S1Angles:
     """Estimate the incidence / elevation angles of an S1 acquisition.
 
@@ -624,6 +684,13 @@ def estimate_incidence_elevation(
            The SM off-nadir bands are the documented (spec) values; the SM
            chain is **not validated against ESA L2 OCN data** (no SM L2
            products exist in the CDSE archive).
+    coarse:
+        IW / EW only.  When the footprint width does not invert to an orbit
+        altitude in the documented band but does within the search box (the
+        band +/- 40 km), clamp the satellite distance to the band and return
+        the angles anyway, flagged ``coarse=True`` with ``r_s_offset_km``
+        (see the module documentation).  Default ``False``: such footprints
+        raise :class:`ValueError`.
 
     Returns
     -------
@@ -645,7 +712,8 @@ def estimate_incidence_elevation(
             f"is outside the SAFE footprint: the incidence / elevation angles "
             f"cannot be computed outside the imaged area"
         )
-    lines = _range_lines(sar_polygon)
+    coarse = bool(coarse) and resolved_mode != "SM"
+    lines = _range_lines(sar_polygon, coarse=coarse)
     dfrac = dfrac_of_point_from_lines(
         lines, float(ref_lon), float(ref_lat))
     # The band check in _range_lines is mode-agnostic; re-invert with the
@@ -669,6 +737,10 @@ def estimate_incidence_elevation(
     else:
         r_near, r_far = mode_slant_ranges(resolved_mode)
         r_s = solve_rs_from_width(lines["width_km"], R_E_KM, r_near, r_far)
+    r_s_offset = 0.0
+    if coarse and r_s is not None and not (R_S_MIN_KM <= r_s <= R_S_MAX_KM):
+        r_s_offset = _band_offset_km(r_s)
+        r_s = min(max(r_s, R_S_MIN_KM), R_S_MAX_KM)
     if r_s is None or not (R_S_MIN_KM <= r_s <= R_S_MAX_KM):
         raise ValueError(
             f"the footprint width {lines['width_km']:.1f} km does not "
@@ -703,12 +775,14 @@ def estimate_incidence_elevation(
         off_nadir_deg=sigma,
         elevation_deg=sigma,
         beam=out_beam,
+        coarse=r_s_offset > 0.0,
+        r_s_offset_km=r_s_offset,
     )
 
 
 def sar_incidence_angle(
     sar_polygon, ref_lon: float, ref_lat: float, mode: str | None = None,
-    beam: str | None = None,
+    beam: str | None = None, coarse: bool = False,
 ) -> float:
     """Incidence angle (deg, from the local vertical) of an S1 acquisition
     at the reference point.
@@ -718,12 +792,12 @@ def sar_incidence_angle(
     :func:`estimate_incidence_elevation`.
     """
     return estimate_incidence_elevation(
-        sar_polygon, ref_lon, ref_lat, mode, beam).incidence_deg
+        sar_polygon, ref_lon, ref_lat, mode, beam, coarse=coarse).incidence_deg
 
 
 def sar_elevation_angle(
     sar_polygon, ref_lon: float, ref_lat: float, mode: str | None = None,
-    beam: str | None = None,
+    beam: str | None = None, coarse: bool = False,
 ) -> float:
     """Radar elevation angle (deg) of an S1 acquisition at the reference
     point.
@@ -735,4 +809,4 @@ def sar_elevation_angle(
     catalogues.  See :func:`estimate_incidence_elevation`.
     """
     return estimate_incidence_elevation(
-        sar_polygon, ref_lon, ref_lat, mode, beam).elevation_deg
+        sar_polygon, ref_lon, ref_lat, mode, beam, coarse=coarse).elevation_deg
