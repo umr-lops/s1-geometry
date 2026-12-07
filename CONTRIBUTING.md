@@ -17,7 +17,7 @@
    ```
 
 4. Embedded model coefficients (`heading.py`, `angles.py`, `wv.py`,
-   `orbit.py`) are validated deliverables: do not change them without
+   `orbit.py`, `rcm.py` and `data/rcm_beam_profiles.json`) are validated deliverables: do not change them without
    refitting **and** revalidating, and document the new validation in the
    README and `docs/certification.rst`.
 5. Add an entry to `CHANGELOG.md` (section *Unreleased*).

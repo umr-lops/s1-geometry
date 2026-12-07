@@ -13,7 +13,8 @@ metadata only (the SAFE polygon, e.g. the CDSE OData `Footprint` /
 - Tests: `python -m pytest -q` (dev-agent env on the HPC sandbox).
 - Public API is re-exported from `s1_geometry/__init__.py`; the catalogue
   column name `sar_ground_heading` must stay a public function name.
-- Embedded coefficients (`heading.py`, `angles.py`, `wv.py`, `orbit.py`)
+- Embedded coefficients (`heading.py`, `angles.py`, `wv.py`, `orbit.py`, and the RCM
+  `rcm.py` with `data/rcm_beam_profiles.json`)
   are validated deliverables; do not change them without refitting and
   revalidating (see README "The model" / "Validation" and
   `scripts/calibrate_orbit_radius.py` for the orbit model).

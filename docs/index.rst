@@ -11,7 +11,10 @@ footprint polygon of the CDSE catalogue (OData ``Footprint`` /
   latitude-dependent uncertainty (SM is specification-based, not validated);
 * **WV (Wave mode)**: incidence, elevation and heading at any point of the
   product, from the imagette footprints and a metadata-only orbit model --
-  0.04° incidence RMSE against 164 ESA L2 OCN products of S1A, S1C and S1D.
+  0.04° incidence RMSE against 164 ESA L2 OCN products of S1A, S1C and S1D;
+* **RCM (RADARSAT Constellation Mission)**: incidence, elevation and heading from the EODMS
+  catalogue footprint, the pass direction and the beam -- 0.07° heading and 0.08° incidence
+  RMSE against 1,689 RCM L1 products, up to 57° of latitude (``mode="RCM"``).
 
 ::
 
@@ -26,6 +29,7 @@ footprint polygon of the CDSE catalogue (OData ``Footprint`` /
    pip install s1-geometry
    s1-geometry angles footprint.geojson --lon 10.5 --lat 36.59 --mode IW
    s1-geometry wv "<OData Footprint WKT>" --lon -76.7 --lat -29.3
+   s1-geometry rcm footprint.geojson --orbit Ascending --beam SC50MA
 
 .. image:: _static/figures/method_geometry.png
    :class: only-light

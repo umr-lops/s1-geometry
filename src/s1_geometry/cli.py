@@ -17,6 +17,11 @@ reference point, from the product footprint only (OData metadata)::
 
     s1-geometry wv "geography'SRID=4326;MULTIPOLYGON (((...)), ...)'" --lon -76.7 --lat -29.3
 
+or the incidence / elevation / heading of an RCM (RADARSAT Constellation Mission) product at a
+reference point, from the EODMS footprint, pass direction and beam mnemonic::
+
+    s1-geometry rcm footprint.geojson --orbit Ascending --beam SC50MA --lon -10.2 --lat 19.4
+
 The polygon argument is a GeoJSON file path or an inline JSON string: a
 GeoJSON Polygon object, a GeoJSON Feature, or a bare ring of [lon, lat]
 vertices; for ``wv`` a GeoJSON MultiPolygon (object or Feature) or a WKT
@@ -29,7 +34,12 @@ import argparse
 import json
 from pathlib import Path
 
-from s1_geometry import estimate_geometry, estimate_incidence_elevation
+from s1_geometry import (
+    estimate_geometry,
+    estimate_incidence_elevation,
+    estimate_rcm_angles,
+    rcm_footprint,
+)
 from s1_geometry.footprint import parse_wkt
 
 
@@ -135,6 +145,32 @@ def main(argv: list[str] | None = None) -> int:
         "--json", action="store_true", help="print the result as a JSON object",
     )
 
+    rcm = sub.add_parser(
+        "rcm",
+        help="estimate the RCM incidence / elevation / heading at a reference point",
+    )
+    rcm.add_argument(
+        "polygon",
+        help="RCM footprint (4 corners): GeoJSON Polygon file path or inline JSON, or WKT POLYGON "
+             "(the EODMS catalogue geometry)",
+    )
+    rcm.add_argument(
+        "--orbit", choices=("Ascending", "Descending"), required=True,
+        help="pass direction (the catalogue orbitDirection)",
+    )
+    rcm.add_argument("--beam", required=True, help="beam mnemonic (the catalogue beamMnemonic)")
+    rcm.add_argument(
+        "--lon", type=float, default=None,
+        help="reference longitude in degrees (default: the footprint centre)",
+    )
+    rcm.add_argument(
+        "--lat", type=float, default=None,
+        help="reference latitude in degrees (default: the footprint centre)",
+    )
+    rcm.add_argument(
+        "--json", action="store_true", help="print the result as a JSON object",
+    )
+
     args = parser.parse_args(argv)
 
     if args.command == "heading":
@@ -213,6 +249,44 @@ def main(argv: list[str] | None = None) -> int:
         }
         if args.json:
             print(json.dumps(fields, indent=2))
+        else:
+            for name, value in fields.items():
+                print(f"{name}: {value:.3f}" if isinstance(value, float) else f"{name}: {value}")
+    elif args.command == "rcm":
+        if (args.lon is None) != (args.lat is None):
+            parser.error("--lon and --lat must be given together")
+        try:
+            polygon = _load_polygon(args.polygon)
+            lon, lat = args.lon, args.lat
+            if lon is None:
+                frame = rcm_footprint(polygon, args.orbit).frame
+                lat, lon = frame.lat0, (frame.lon0 + 180.0) % 360.0 - 180.0
+            result = estimate_rcm_angles(polygon, lon, lat, args.orbit, args.beam)
+        except (OSError, ValueError, json.JSONDecodeError) as error:
+            parser.error(f"cannot estimate the RCM angles: {error}")
+        fields = {
+            "beam": result.beam,
+            "orbit_direction": result.orbit_direction,
+            "ref_lon": result.ref_lon,
+            "ref_lat": result.ref_lat,
+            "dfrac": result.dfrac,
+            "swath_km": result.swath_km,
+            "incidence_deg": result.incidence_deg,
+            "elevation_deg": result.elevation_deg,
+            "heading_deg": result.heading_deg,
+            "heading_product_deg": result.heading_product_deg,
+            "heading_uncertainty_deg": result.heading_uncertainty_deg,
+            "heading_validated": result.heading_validated,
+            "incidence_uncertainty_deg": result.incidence_uncertainty_deg,
+            "elevation_uncertainty_deg": result.elevation_uncertainty_deg,
+            "calibrated": result.calibrated,
+            "n_products": result.n_products,
+            "extrapolated": result.extrapolated,
+        }
+        if args.json:
+            print(json.dumps(
+                {k: (None if isinstance(v, float) and v != v else v) for k, v in fields.items()},
+                indent=2))
         else:
             for name, value in fields.items():
                 print(f"{name}: {value:.3f}" if isinstance(value, float) else f"{name}: {value}")

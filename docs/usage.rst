@@ -133,6 +133,50 @@ therefore ``estimate_geometry`` and the catalogue-oriented functions) raises
 a ``ValueError`` when the point is outside, instead of returning an
 extrapolated value.
 
+RCM (RADARSAT Constellation Mission) from the EODMS catalogue
+-------------------------------------------------------------
+
+An RCM footprint is the 4-corner ``geometry`` of the EODMS catalogue (WKB bytes, WKT, GeoJSON
+or four ``(lon, lat)`` vertices).  Unlike Sentinel-1, the pass direction (``orbitDirection``)
+and the beam (``beamMnemonic``) are **inputs**; the catalogue ``incidenceAngle`` is one value
+per beam mode and is not used::
+
+   from s1_geometry import estimate_geometry, estimate_rcm_angles
+
+   geo = estimate_geometry(row.geometry, mode="RCM", beam=row.beamMnemonic,
+                           orbit_direction=row.orbitDirection)     # footprint centre
+   geo.incidence_deg, geo.elevation_deg, geo.heading_deg
+   geo.calibrated, geo.extrapolated
+
+   angles = estimate_rcm_angles(row.geometry, ref_lon, ref_lat, "Ascending", "SC50MA")
+   angles.dfrac, angles.heading_product_deg, angles.incidence_uncertainty_deg
+
+* ``calibrated`` is False for a beam without a profile: the incidence and elevation are then
+  ``None`` (NaN in ``RCMAngles``) and the heading is still returned.
+* ``extrapolated`` is True when the point is more than 10 degrees of latitude outside the range
+  the beam was calibrated on.
+* A reference point outside the swath raises ``ValueError`` (``on_outside="nan"`` returns NaN).
+* ``heading_deg`` is the heading **at the reference point** (it includes the meridian
+  convergence across the swath); ``heading_product_deg`` is the footprint's own.
+  ``heading_validated`` is False above 57 degrees of latitude, where the heading uncertainty is
+  NaN.
+
+For a table (one row per product)::
+
+   from s1_geometry.table import add_rcm_angle_columns
+
+   df = add_rcm_angle_columns(df)                       # at the footprint centre
+   df = add_rcm_angle_columns(df, lon="ref_lon", lat="ref_lat")
+
+The columns are ``sar_incidence_angle``, ``sar_elevation_angle``, ``sar_ground_heading``,
+``rcm_product_heading``, ``rcm_heading_offset``, ``rcm_dfrac``, ``rcm_angles_calibrated``,
+``rcm_n_products`` and ``rcm_extrapolated``.  A row that cannot be parsed is NaN
+(``on_error="raise"`` raises).
+
+The profiles are in ``s1_geometry/data/rcm_beam_profiles.json`` (``load_rcm_profiles``) and are
+refitted from the L1 archive with ``scripts/build_rcm_l1_truth.py`` and
+``scripts/calibrate_rcm_beams.py``.
+
 CLI
 ---
 
@@ -143,6 +187,7 @@ CLI
    s1-geometry angles footprint.geojson --lon 10.5 --lat 36.59 --mode IW
    s1-geometry angles footprint.geojson --lon 10.5 --lat 36.59 --mode SM --beam S3 --json
    s1-geometry wv "geography'SRID=4326;MULTIPOLYGON (((...)), ...)'" --lon -76.7 --lat -29.3
+   s1-geometry rcm footprint.geojson --orbit Ascending --beam SC50MA --lon -10.2 --lat 19.4 --json
 
 The polygon argument is a file path or an inline string: a GeoJSON Polygon
 or MultiPolygon object, a GeoJSON Feature, a bare ring of [lon, lat]

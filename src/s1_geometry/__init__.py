@@ -8,7 +8,10 @@ stripmap chain is spec-based and not validated against ESA L2 data), and the
 **per-point incidence / elevation / heading** of WV (Wave mode) acquisitions
 from the imagette MultiPolygon (see :mod:`s1_geometry.wv`), with the satellite
 distance from the metadata-only orbit model (see :mod:`s1_geometry.orbit`):
-everything runs from the CDSE OData metadata, no orbit file or SAR data.
+everything runs from the CDSE OData metadata, no orbit file or SAR data.  The same
+footprint-only idea is available for the **RADARSAT Constellation Mission** (RCM): incidence,
+elevation and heading from the EODMS catalogue footprint, pass direction and beam (see
+:mod:`s1_geometry.rcm`).
 """
 
 from importlib.metadata import PackageNotFoundError, version
@@ -52,6 +55,16 @@ from s1_geometry.heading import (
     sar_heading_and_uncertainty,
 )
 from s1_geometry.orbit import R_S_ORBIT_MAX_KM, R_S_ORBIT_MIN_KM, satellite_radius_km
+from s1_geometry.rcm import (
+    RCM_HEADING_UNCERTAINTY_DEG,
+    RCM_HEADING_VALIDATED_LAT_DEG,
+    RCMAngles,
+    RCMFootprint,
+    estimate_rcm_angles,
+    load_rcm_profiles,
+    rcm_expected_heading_deg,
+    rcm_footprint,
+)
 from s1_geometry.wv import (
     WV_THETA_DOC,
     S1WVAngles,
@@ -76,6 +89,10 @@ __all__ = [
     "R_S_MIN_KM",
     "R_S_ORBIT_MAX_KM",
     "R_S_ORBIT_MIN_KM",
+    "RCMAngles",
+    "RCMFootprint",
+    "RCM_HEADING_UNCERTAINTY_DEG",
+    "RCM_HEADING_VALIDATED_LAT_DEG",
     "S1Angles",
     "S1Geometry",
     "S1WVAngles",
@@ -89,15 +106,19 @@ __all__ = [
     "dfrac_of_point",
     "estimate_geometry",
     "estimate_incidence_elevation",
+    "estimate_rcm_angles",
     "angle_uncertainty_deg",
     "estimate_wv_angles",
     "heading_from_lat",
+    "load_rcm_profiles",
     "load_sar_polygons",
     "merge_antimeridian_splits",
     "orbit_direction_from_ring",
     "parse_wkt",
     "point_in_polygon",
     "polygon_index_for_point",
+    "rcm_expected_heading_deg",
+    "rcm_footprint",
     "ring_to_geojson",
     "sar_elevation_angle",
     "sar_ground_heading",
