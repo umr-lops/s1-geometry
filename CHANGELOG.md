@@ -5,6 +5,25 @@ git tags (calendar versioning, `YYYY.MM.DD`).
 
 ## Unreleased
 
+- RCM (RADARSAT Constellation Mission): `estimate_geometry(..., mode="RCM", beam=...,
+  orbit_direction=...)`, `estimate_rcm_angles`, `rcm_footprint` (`RCMFootprint.heading_at`),
+  `add_rcm_angle_columns` and the `s1-geometry rcm` command give the incidence, elevation and
+  heading from the EODMS catalogue footprint.  The pass direction and the beam are inputs.
+  Heading is the along-track edge azimuth plus the meridian convergence across the swath
+  (0.067 deg RMSE at a range pixel against the L1 geolocation grid, 1,689 products);
+  incidence / elevation are per-beam cubic profiles of the across-track ground fraction
+  (`data/rcm_beam_profiles.json`, 39 beams, leave-one-product-out 0.078 / 0.069 deg).  Not
+  validated above 57 deg of latitude; flagged by `heading_validated` / `extrapolated`.
+  `S1Geometry` gains `calibrated` and `extrapolated`, and `estimate_geometry` gains
+  `on_outside`.  Calibration and validation scripts: `scripts/build_rcm_l1_truth.py`,
+  `calibrate_rcm_beams.py`, `validate_rcm_heading.py`.
+  New docs page *RCM geometry: method and evaluation* (`docs/rcm.rst`) embeds `rcm_dashboard.html`,
+  a self-contained page (method, an interactive footprint explorer, calibration, evaluation,
+  samples, comparison with the Sentinel-1 figures).  `scripts/make_rcm_dashboard.py` renders it
+  into `docs/_extra/`, which Sphinx publishes through `html_extra_path`; every RCM number in it is
+  computed from the shipped code and the validation tables, so it cannot drift.  The page is
+  committed because Read the Docs has none of the input tables: rerun the script when the RCM
+  code, profiles or tables change.
 - `wv_footprint_from_imagettes`: build the time-ordered WV footprint from
   per-imagette geometries (OData `Imagettes`, STAC imagette items), e.g. when
   the product footprint was re-ordered by a GIS union; checked on 15,239 SOBA

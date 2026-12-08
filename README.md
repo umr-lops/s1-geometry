@@ -21,7 +21,10 @@ It provides:
   (spec-based) acquisitions at a reference point;
 - the **WV (Wave mode) incidence / elevation / heading** at reference points,
   from the product footprint (one ring per imagette) and a metadata-only model
-  of the satellite distance.
+  of the satellite distance;
+- the **RCM (RADARSAT Constellation Mission) incidence / elevation / heading**
+  from the EODMS catalogue footprint, the pass direction and the beam
+  mnemonic, with per-beam calibrated profiles (see below).
 
 ## Install
 
@@ -136,6 +139,44 @@ parallelogram, boundary included).  If it is outside,
 `estimate_incidence_elevation` raises a `ValueError` ("outside the SAFE
 footprint") instead of returning an extrapolated, meaningless value.
 
+#### RCM (RADARSAT Constellation Mission), from the EODMS catalogue
+
+An RCM product footprint is a 4-corner polygon (EODMS `geometry`, WKB bytes
+or any of the formats above). Unlike Sentinel-1, the pass direction
+(`orbitDirection`) and the beam (`beamMnemonic`) are **inputs**: the pass
+direction is never guessed from the ring, and the catalogue `incidenceAngle`
+(one value per beam *mode*, up to 33 deg off) is not used.
+
+```python
+from s1_geometry import estimate_geometry
+
+geo = estimate_geometry(row.geometry, mode="RCM", beam=row.beamMnemonic,
+                        orbit_direction=row.orbitDirection)   # footprint centre
+geo = estimate_geometry(row.geometry, ref_lon=-10.2, ref_lat=19.4, mode="RCM",
+                        beam="SC50MA", orbit_direction="Ascending")
+
+geo.incidence_deg, geo.elevation_deg, geo.heading_deg
+geo.calibrated      # False: no profile for this beam (angles are None, heading is kept)
+geo.extrapolated    # True: the point is >10 deg of latitude outside the beam's calibration
+```
+
+`estimate_rcm_angles` returns everything (`RCMAngles`: `dfrac`, the product
+heading, the per-beam leave-one-product-out uncertainties, `n_products`,
+`heading_validated`, ...). `on_outside="nan"` gives NaN instead of raising
+for a point beyond the swath. For a whole EODMS table:
+
+```python
+from s1_geometry.table import add_rcm_angle_columns
+
+df = add_rcm_angle_columns(df)   # geometry / orbitDirection / beamMnemonic columns
+# + sar_incidence_angle, sar_elevation_angle, sar_ground_heading, rcm_product_heading,
+#   rcm_heading_offset, rcm_dfrac, rcm_angles_calibrated, rcm_n_products, rcm_extrapolated
+```
+
+Pass `lon="ref_lon", lat="ref_lat"` to evaluate at a reference point other
+than the footprint centre (`sar_ground_heading` then follows the meridian
+convergence across the swath; `rcm_product_heading` is the footprint's own).
+
 ### CLI
 
 ```bash
@@ -144,6 +185,7 @@ s1-geometry heading '{"type": "Polygon", "coordinates": [[...]]}' --lat 36.59 --
 s1-geometry angles footprint.geojson --lon 10.5 --lat 36.59 --mode IW
 s1-geometry angles footprint.geojson --lon 10.5 --lat 36.59 --json
 s1-geometry wv "geography'SRID=4326;MULTIPOLYGON (((...)), ...)'" --lon -76.7 --lat -29.3
+s1-geometry rcm footprint.geojson --orbit Ascending --beam SC50MA --lon -10.2 --lat 19.4 --json
 ```
 
 The polygon argument is a GeoJSON file path or an inline JSON string: a
@@ -266,6 +308,34 @@ through the polar turn). Long products need the sliding-window track fit
 (checked across the 2026 S1C relocation). Not covered: products with fewer
 than 4 imagettes, the commissioning phase of a satellite.
 
+**RCM** (`scripts/validate_rcm_heading.py`, `scripts/calibrate_rcm_beams.py`; truth: the
+annotation of 1,689 RCM L1 products of RCM-1/2/3 in 39 beams, between -44 and +57 deg of
+latitude, read from `product.xml` only; the
+[*RCM geometry: method and evaluation*](https://s1-geometry.readthedocs.io/en/latest/rcm.html)
+page walks through the method, the evaluation and the comparison with Sentinel-1):
+
+- **Heading** (|lat| <= 57 deg): the along-track edge of the footprint is within
+  **0.066 deg RMSE** (bias +0.003, p95 0.084, max 0.091) of the flight direction at the scene
+  centre, no dependence on satellite or beam; the circular-orbit azimuth it replaces is 3.1 deg
+  off. The flight direction changes across the swath (median 1.0 deg, up to 4.7 deg near
+  57 deg, by meridian convergence); the point heading includes that term and is
+  **0.067 deg RMSE** at a range pixel (0.43 deg without it), 0.080 deg over every sampled
+  point of the scene.
+- **Incidence / elevation**: per-beam cubic profiles of the across-track ground fraction.
+  Leave-one-product-out over the 9 beams with 50+ products (197k nodes): **0.078 deg
+  incidence, 0.069 deg elevation RMSE**, no satellite offset (RCM-1/2/3: 0.079 / 0.080 /
+  0.077 deg). The error grows with latitude (0.046 deg below 15 deg, 0.144 deg at 48-57 deg).
+  Interpolating linearly between the edge incidences would be 1.2 deg off with a +1.1 deg bias.
+- **Not validated**: nothing above 57 deg (36 % of the catalogue is above 67 deg, mostly
+  Arctic ScanSAR; there `heading_validated` is False and `extrapolated` is True), and beams
+  with few or no truth products (`n_products`, `calibrated`). Only 37 % of the catalogue sits
+  on a beam with 20+ truth products within 10 deg of its latitude range. A residual
+  +0.068 / -0.062 deg ascending / descending heading bias is not explained.
+
+The figures are on different truths and cannot be ranked against the Sentinel-1 ones above
+(ESA L2 OCN for S1; the L1 annotation grid for RCM, on the same archive the RCM profiles were
+calibrated on): read them as orders of magnitude.
+
 ## Roadmap
 
 - [x] IW ground heading `sar_ground_heading = F(ref_lat, SAR_polygon)` + U(lat)
@@ -275,6 +345,8 @@ than 4 imagettes, the commissioning phase of a satellite.
 - [x] WV validation on S1A / S1C / S1D (164 products, -80 to +52 deg)
 - [x] WV look-angle law recalibrated (northern-hemisphere bias removed)
 - [x] WV heading uncertainty (0.4 deg)
+- [x] RCM incidence / elevation / heading from the EODMS footprint (39 calibrated beams)
+- [ ] RCM validation above 57 deg latitude (needs Arctic L1 products)
 
 ## Development
 

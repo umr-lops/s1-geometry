@@ -264,6 +264,72 @@ Orbit model stability
 The figure is on the :doc:`methodology` page.
 
 
+RCM (RADARSAT Constellation Mission)
+------------------------------------
+
+Truth is the annotation of 1,689 RCM L1 products (RCM-1, -2 and -3, 39 beams, 2020-2026,
+between -44 and +57 degrees of latitude): the incidence table, the geolocation grid and the
+satellite state vectors of ``metadata/product.xml``, never the imagery
+(``scripts/build_rcm_l1_truth.py``).  Two xsar netCDF products are the independent check of
+that reader (incidence 0.0000 degrees, elevation 0.008-0.021 degrees).
+
+.. list-table:: Footprint heading against the L1 geolocation grid (``scripts/validate_rcm_heading.py``)
+   :header-rows: 1
+
+   * - Quantity
+     - RMSE (deg)
+   * - Footprint heading, flight direction at the scene centre (bias +0.003, p95 0.084, max 0.091)
+     - 0.066
+   * - Circular-orbit azimuth, the yardstick of ``heading_offset_deg``
+     - 3.08
+   * - One range pixel, product heading
+     - 0.43
+   * - One range pixel, ``RCMFootprint.heading_at`` (meridian convergence)
+     - 0.067
+   * - Every sampled point, three along-track positions
+     - 0.080 (max 0.33)
+
+The fitted convergence slope is 0.983 (residual 0.002 degrees).  The heading changes across
+the swath by a median 1.0 degrees (up to 4.7 degrees near 57 degrees).  A mirror-image bias by
+pass (+0.068 degrees ascending, -0.062 degrees descending) is unexplained.  It does not depend
+on satellite or beam.
+
+Incidence and elevation are per-beam cubic profiles of the across-track ground fraction.
+Leave-one-product-out over the 9 beams with 50 or more products (197k nodes): **0.078 degrees
+incidence and 0.069 degrees elevation RMSE** (per-product p95 0.04-0.16 degrees), RCM-1/2/3
+0.079 / 0.080 / 0.077 degrees with a bias within 0.002 degrees.  The error grows with
+latitude:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Latitude
+     - < 15
+     - 15-30
+     - 30-40
+     - 40-48
+     - 48-57
+   * - Incidence RMSE (deg)
+     - 0.046
+     - 0.079
+     - 0.109
+     - 0.117
+     - 0.144
+
+Linear interpolation between the edge incidences, as done for S1, would be 1.2 degrees off
+with a +1.1 degrees bias on the wide ScanSAR beams.
+
+Limits:
+
+* Nothing is validated above 57 degrees of latitude, where 36 % of the catalogue lies
+  (mostly Arctic ScanSAR).  There ``heading_validated`` is False and ``extrapolated`` is True.
+* Beams with few truth products are not validated (``n_products``); a single-product beam
+  shows RMSE 0 only because 123 nodes fit 4 parameters.  A beam without a profile returns
+  no incidence / elevation (``calibrated`` is False).  Only 37 % of the catalogue lies on a
+  beam with 20 or more truth products within 10 degrees of its latitude range.
+* The Sentinel-1 figures above (ESA L2 OCN) and these (L1 annotation, the archive the
+  profiles were fitted on) are different truths: compare orders of magnitude, not ranks.
+
 SM (stripmap)
 -------------
 

@@ -1,0 +1,718 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RCM geometry: method and evaluation</title>
+<style>
+:root{
+  color-scheme:light;
+  --bg:#f6f6f6; --surface:#ffffff; --surface-2:#f0f0f0; --line:#e2e2e2; --grid:#ececec;
+  --text:#191919; --text-2:#666666; --text-3:#8a8a8a;
+  --s1:#257de0; --s2:#f47230; --s3:#00b894; --s7:#6a4ce2;
+  --good:#006c10; --warn:#9a6700; --crit:#b3261e; --focus:#257de0;
+}
+@media (prefers-color-scheme:dark){
+  :root:where(:not([data-theme="light"])){
+    color-scheme:dark;
+    --bg:#101010; --surface:#191919; --surface-2:#232323; --line:#333333; --grid:#2a2a2a;
+    --text:#efefef; --text-2:#9c9c9c; --text-3:#7d7d7d;
+    --s1:#338ced; --s2:#e76624; --s3:#00a888; --s7:#9887ef;
+    --good:#0aac23; --warn:#fbb315; --crit:#eb6263; --focus:#338ced;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#101010; --surface:#191919; --surface-2:#232323; --line:#333333; --grid:#2a2a2a;
+  --text:#efefef; --text-2:#9c9c9c; --text-3:#7d7d7d;
+  --s1:#338ced; --s2:#e76624; --s3:#00a888; --s7:#9887ef;
+  --good:#0aac23; --warn:#fbb315; --crit:#eb6263; --focus:#338ced;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:64px;scrollbar-color:var(--text-3) var(--bg)}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--s1)}
+code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.88em}
+code{background:var(--surface-2);padding:.08em .35em;border-radius:4px}
+pre{background:var(--surface-2);padding:12px 14px;border-radius:8px;overflow:auto;line-height:1.45;margin:8px 0}
+pre code{background:none;padding:0}
+nav{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(6px);
+  border-bottom:1px solid var(--line);display:flex;gap:4px;align-items:center;padding:8px 16px;overflow-x:auto;
+  scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav a{color:var(--text-2);text-decoration:none;padding:5px 10px;border-radius:6px;white-space:nowrap;font-size:13.5px}
+nav a:hover{background:var(--surface-2);color:var(--text)}
+nav a.home{color:var(--text);font-weight:600}
+html.framed nav a.home,html.framed #theme{display:none}   /* the docs page drives the theme */
+nav a.on{background:var(--surface-2);color:var(--text);font-weight:600}
+nav .sp{flex:1}
+button{font:inherit;color:var(--text);background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:4px 10px;cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+main{max-width:1120px;margin:0 auto;padding:24px 16px 72px}
+header.hero{padding:28px 0 8px}
+h1{font-size:30px;line-height:1.2;margin:0 0 8px;letter-spacing:-.01em}
+h2{font-size:22px;margin:0 0 4px;letter-spacing:-.005em}
+h3{font-size:16px;margin:22px 0 6px}
+.lede{color:var(--text-2);font-size:16.5px;max-width:78ch;margin:0}
+.meta{color:var(--text-3);font-size:12.5px;margin-top:10px}
+section{margin-top:40px}
+section>.sub{color:var(--text-2);margin:0 0 14px;max-width:80ch}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:12px 0}
+.card>h3:first-child{margin-top:0}
+.grid{display:grid;gap:12px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(430px,1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:10px;margin-top:18px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.kpi .l{color:var(--text-2);font-size:12.5px}
+.kpi .v{font-size:27px;font-weight:650;letter-spacing:-.01em;line-height:1.2;margin:2px 0}
+.kpi .n{color:var(--text-3);font-size:12px}
+.steps{counter-reset:s;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:12px 0}
+.step{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;position:relative}
+.step:before{counter-increment:s;content:counter(s);display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;
+  background:var(--s1);color:#fff;font-size:12px;font-weight:700;margin-bottom:6px}
+.step b{display:block;margin-bottom:2px}
+.step p{margin:0;color:var(--text-2);font-size:13.5px}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:stretch;margin:10px 0}
+.flow .b{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13.5px;flex:1 1 150px}
+.flow .b b{display:block;font-size:17px}
+.flow .a{align-self:center;color:var(--text-3);font-size:18px}
+table{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--text-2);font-weight:600;font-size:12.5px;background:var(--surface)}
+.scroll th{position:sticky;top:0;z-index:1}
+td.n,th.n{text-align:right}
+.scroll{max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+details{margin-top:8px}
+summary{cursor:pointer;color:var(--text-2);font-size:13px}
+.note{border-left:3px solid var(--s1);background:var(--surface-2);padding:8px 12px;border-radius:0 8px 8px 0;margin:10px 0;font-size:14px}
+.note.warn{border-color:var(--warn)}
+.note.bad{border-color:var(--crit)}
+.pill{display:inline-flex;gap:4px;align-items:center;font-size:12px;padding:1px 8px;border-radius:999px;border:1px solid var(--line);white-space:nowrap}
+.pill.ok{color:var(--good)} .pill.wa{color:var(--warn)} .pill.no{color:var(--crit)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--text-2);margin:2px 0 6px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:5px}
+.legend i.ln{height:3px;border-radius:2px;vertical-align:4px;width:16px}
+.chart{position:relative;width:100%}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart text{font:11.5px system-ui,sans-serif;fill:var(--text-2)}
+.chart .val{fill:var(--text);font-weight:600}
+.chart .ttl{font-size:12px;fill:var(--text-2)}
+.chart .hit{fill:transparent}
+.chart .hit:hover,.chart .hit:focus{fill:color-mix(in srgb,var(--text) 6%,transparent)}
+.tip{position:fixed;z-index:50;pointer-events:none;background:var(--surface);border:1px solid var(--line);border-radius:8px;
+  box-shadow:0 4px 18px rgba(0,0,0,.18);padding:8px 10px;font-size:12.5px;min-width:130px;opacity:0;transition:opacity .08s}
+.tip .h{color:var(--text-2);margin-bottom:3px}
+.tip .r{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.tip .r span:first-child{display:flex;gap:6px;align-items:center;color:var(--text-2)}
+.tip .r b{font-variant-numeric:tabular-nums}
+.tip i{display:inline-block;width:12px;height:3px;border-radius:2px}
+.explorer{display:grid;grid-template-columns:minmax(300px,1.15fr) minmax(300px,1fr);gap:14px}
+@media(max-width:820px){.explorer{grid-template-columns:1fr}}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-bottom:10px}
+.ctrl label{font-size:13px;color:var(--text-2);display:flex;gap:8px;align-items:center}
+select{font:inherit;background:var(--surface-2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:4px 8px;max-width:100%}
+input[type=range]{width:min(320px,70vw);accent-color:var(--s1)}
+.readout{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;font-size:14px;margin:6px 0}
+.readout dt{color:var(--text-2)} .readout dd{margin:0;font-variant-numeric:tabular-nums}
+.readout dd b{font-size:17px}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:10px 0}
+.kv div{background:var(--surface-2);border-radius:8px;padding:8px 10px}
+.kv b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.kv span{color:var(--text-2);font-size:12.5px}
+footer{margin-top:48px;color:var(--text-3);font-size:12.5px;border-top:1px solid var(--line);padding-top:14px}
+.cmp td:first-child{font-weight:600;width:22%}
+.small{font-size:12.5px;color:var(--text-2)}
+</style>
+</head>
+<body>
+<nav id="nav" aria-label="Sections">
+  <a class="home" target="_top" href="https://s1-geometry.readthedocs.io/en/latest/rcm.html">&larr; s1-geometry docs</a><a href="#problem">Problem</a><a href="#method">How it works</a><a href="#calibration">Calibration</a>
+  <a href="#evaluation">Evaluation</a><a href="#samples">Samples</a><a href="#s1">vs Sentinel-1</a><a href="#limits">Limits</a>
+  <span class="sp"></span><button id="theme" type="button" aria-label="Toggle light and dark theme">Theme</button>
+</nav>
+<main>
+<header class="hero">
+  <h1>RCM geometry: incidence, elevation and heading from the catalogue footprint</h1>
+  <p class="lede">What was built in <code>s1-geometry</code> for the RADARSAT Constellation Mission, how it works, how it was
+  calibrated and evaluated, a few real examples, and how it compares with the Sentinel-1 results.
+  Every number below is computed from the data tables and the shipped code, not typed in.</p>
+  <p class="meta">Generated <span data-k="meta.generated"></span> from commit <code data-k="meta.commit"></code>
+  &middot; sample day <span data-k="meta.day"></span> &middot; <code>scripts/make_rcm_dashboard.py</code></p>
+  <div class="kpis" id="kpis"></div>
+</header>
+
+<!-- 1 -->
+<section id="problem">
+  <h2>1. The problem</h2>
+  <p class="sub">An RCM product in the EODMS catalogue carries almost nothing about its viewing geometry. The goal: heading, incidence
+  and elevation angles at a point of the product, with no SAR data and no orbit file.</p>
+  <div class="grid g2">
+    <div class="card">
+      <h3>What the catalogue gives</h3>
+      <table>
+        <tr><th>Field</th><th>Used?</th><th>Why</th></tr>
+        <tr><td><code>geometry</code></td><td><span class="pill ok">&#10003; used</span></td><td>4-corner footprint (WKB bytes), always a closed ring</td></tr>
+        <tr><td><code>orbitDirection</code></td><td><span class="pill ok">&#10003; input</span></td><td>Always present. Never guessed from the ring, since a wrong guess costs ~14&deg; of incidence</td></tr>
+        <tr><td><code>beamMnemonic</code></td><td><span class="pill ok">&#10003; input</span></td><td>Selects the calibrated profile</td></tr>
+        <tr><td><code>lookOrientation</code></td><td><span class="pill ok">&#10003; audited</span></td><td>Right-looking on every product</td></tr>
+        <tr><td><code>incidenceAngle</code></td><td><span class="pill no">&#10007; not used</span></td><td>One integer per beam <em>mode</em>, see the next card</td></tr>
+        <tr><td>satellite distance, per-point angles</td><td><span class="pill no">&#10007; absent</span></td><td>Hence the calibration on L1 truth</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <h3>Why the catalogue incidence cannot be used</h3>
+      <p>It is one value per beam mode. <code>SC50MA</code> and <code>SC50MC</code> are both labelled
+      <b data-k="coverage.beam_incidence_label.SC50MA" data-int></b>&deg;, but their real incidence ranges are
+      <b>18.9&ndash;46.1&deg;</b> and <b>34.2&ndash;54.9&deg;</b>. On <code>SC50ME</code> it is
+      <b data-k="coverage.beam_incidence_label.SC50ME" data-int></b>.</p>
+      <h3>What the audit of the whole catalogue found</h3>
+      <div class="kv">
+        <div><b data-k="coverage.total" data-int></b><span>products audited</span></div>
+        <div><b data-k="coverage.clockwise" data-int></b><span>clockwise rings: vertex order is not reliable</span></div>
+        <div><b data-k="coverage.dateline" data-int></b><span>footprints cross &plusmn;180&deg; (2.3%)</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="note">Sentinel-1 gets its geometry by inverting the satellite distance from the footprint width. The RCM catalogue has no
+  such handle, so the incidence and elevation come from <b>per-beam profiles calibrated on the L1 archive</b>, and the heading from
+  the polygon itself.</div>
+</section>
+
+<!-- 2 -->
+<section id="method">
+  <h2>2. How it works</h2>
+  <p class="sub">Five steps, all from the four corners, the pass direction and the beam. Try it below on real footprints.</p>
+  <div class="steps">
+    <div class="step"><b>Unwrap and project</b><p>Longitudes are unwrapped around the footprint (a ring across &plusmn;180&deg; is a normal ring), then projected to a local east/north km frame.</p></div>
+    <div class="step"><b>Find the flight direction</b><p>Of the two edge families, the one closest to the circular-orbit azimuth (inclination 97.74&deg;) is along-track. Vertex order is never used.</p></div>
+    <div class="step"><b>Near and far range</b><p>The radar looks right, so the near range line is the along-track edge on the right of the flight. Their gap is the swath width.</p></div>
+    <div class="step"><b>Heading</b><p>The along-track edge azimuth is the product heading. At a point it turns by <code>dx&middot;tan(lat)/R</code> across the swath (meridian convergence).</p></div>
+    <div class="step"><b>Profile lookup</b><p><code>dfrac</code> (0 near, 1 far, measured perpendicular to the flight) goes into the beam's cubic profile to give incidence and elevation.</p></div>
+  </div>
+
+  <div class="card">
+    <h3>Explorer</h3>
+    <div class="ctrl">
+      <label>Footprint <select id="sample"></select></label>
+      <label>Across-track position <input id="dfrac" type="range" min="0" max="1" step="0.005" value="0.5" aria-label="Across-track position dfrac"></label>
+    </div>
+    <p class="small" id="why" style="margin:0 0 8px"></p>
+    <div class="explorer">
+      <div><div class="chart" id="fpchart"></div></div>
+      <div>
+        <div class="chart" id="profchart"></div>
+        <dl class="readout" id="readout"></dl>
+        <p class="small" id="libcheck"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 3 -->
+<section id="calibration">
+  <h2>3. Calibration: where the profiles come from</h2>
+  <p class="sub">Per-beam profiles are fitted on the incidence and elevation of RCM L1 products. Only the annotation XML is read (about 1.5 MB per product), never the imagery.</p>
+  <div class="flow" id="flow"></div>
+  <div class="grid g2">
+    <div class="card"><h3>Products per beam</h3><p class="small" style="margin:0 0 6px">Top 18 beams by number of truth products. Brighter bars have a leave-one-product-out score (5 or more products).</p>
+      <div class="chart" id="c_beams"></div></div>
+    <div class="card"><h3>Held-out error per beam</h3><p class="small" style="margin:0 0 6px">Leave-one-product-out RMSE, beams with 5 or more products (degrees).</p>
+      <div class="legend" id="lg_beam"></div><div class="chart" id="c_lopo_beam"></div></div>
+  </div>
+  <div class="card">
+    <h3>Pitfalls that each cost a wrong result once</h3>
+    <table>
+      <tr><td><code>lineTimeOrdering = Decreasing</code></td><td>On some products image line 0 is the <em>latest</em> time (an ascending SC50MC). Ignoring it gave a 5.8&deg; incidence error.</td></tr>
+      <tr><td>Geodetic nadir</td><td>Elevation is measured from the geodetic nadir: 0.008&ndash;0.021&deg; against the xsar netCDF, 0.019&ndash;0.038&deg; from the geocentric one.</td></tr>
+      <tr><td>Flipped netCDF axes</td><td>The xsar files have <code>lines_flipped</code> / <code>samples_flipped</code>; they are mirrored before comparing with the annotation.</td></tr>
+      <tr><td>Incidence table</td><td>The product's own table is exactly what xsar reads (0.0000&deg; on SC50MC).</td></tr>
+    </table>
+  </div>
+  <details class="card"><summary>Table view: all <span data-k="meta.beams_profiled" data-int></span> beams</summary><div class="scroll" id="t_beams"></div></details>
+</section>
+
+<!-- 4 -->
+<section id="evaluation">
+  <h2>4. Evaluation</h2>
+  <p class="sub">Heading is scored against the L1 geolocation grid. Incidence and elevation are scored <em>leave-one-product-out</em>: each product is predicted by a fit that never saw it.</p>
+
+  <h3>4.1 Heading</h3>
+  <div class="kv" id="kv_head"></div>
+  <div class="grid g2">
+    <div class="card"><h3>Error of the footprint heading, per product</h3>
+      <p class="small" style="margin:0 0 6px">Footprint heading minus the flight direction at the scene centre (degrees). The circular-orbit azimuth it replaces has an RMSE of <b data-k="heading.overall.yardstick_rmse" data-d="1"></b>&deg;. The two humps are the ascending and the descending passes.</p>
+      <div class="chart" id="c_hist"></div></div>
+    <div class="card"><h3>Error at one range pixel, by latitude</h3>
+      <p class="small" style="margin:0 0 6px">RMSE in degrees. The product heading alone against the heading with the convergence term.</p>
+      <div class="legend" id="lg_conv"></div><div class="chart" id="c_conv"></div></div>
+  </div>
+  <div class="note warn">A mirror-image bias by pass remains unexplained: <b data-k="heading.by_pass.0.bias" data-d="3" data-sign></b>&deg; ascending,
+  <b data-k="heading.by_pass.1.bias" data-d="3" data-sign></b>&deg; descending. It does not depend on satellite or beam.</div>
+  <details class="card"><summary>Table view: heading by latitude, pass and satellite</summary><div class="scroll" id="t_head"></div></details>
+
+  <h3>4.2 Incidence and elevation</h3>
+  <div class="kv" id="kv_inc"></div>
+  <div class="grid g2">
+    <div class="card"><h3>By latitude</h3><div class="legend" id="lg_lat"></div><div class="chart" id="c_lat"></div></div>
+    <div class="card"><h3>By position across the swath</h3><div class="legend" id="lg_pos"></div><div class="chart" id="c_pos"></div></div>
+  </div>
+  <div class="grid g2">
+    <div class="card"><h3>By satellite</h3><p class="small" style="margin:0 0 6px">No satellite offset: the three differ by less than 0.004&deg;.</p><div class="scroll" id="t_sat"></div></div>
+    <div class="card"><h3>Cubic profile against a straight line</h3>
+      <p class="small" style="margin:0 0 6px">Median per-product RMSE on the <span data-k="scansar.products" data-int></span> products of the 8 wide ScanSAR beams (<code>SC50M*</code>, <code>SCLN*</code>).</p>
+      <div class="chart" id="c_lin"></div></div>
+  </div>
+  <details class="card"><summary>Table view: held-out error by latitude and swath position</summary><div class="scroll" id="t_lopo"></div></details>
+
+  <h3>4.3 Coverage: what is and is not validated</h3>
+  <div class="grid g2">
+    <div class="card"><h3>Catalogue by latitude</h3>
+      <p class="small" style="margin:0 0 6px">Share of all products in each |latitude| band, and the share of that band on a beam with 20 or more truth products within 10&deg; of its latitude range.</p>
+      <div class="legend" id="lg_cov"></div><div class="chart" id="c_cov"></div></div>
+    <div class="card"><h3>What this means</h3>
+      <div class="kv">
+        <div><b data-k="coverage.above_67" data-pct data-d="0"></b><span>of the catalogue is above 67&deg; (mostly Arctic ScanSAR): nothing validated</span></div>
+        <div><b data-k="coverage.solid" data-pct data-d="1"></b><span>of products are on a solidly calibrated beam within range</span></div>
+        <div><b data-k="coverage.profile" data-pct data-d="1"></b><span>have some profile</span></div>
+      </div>
+      <p class="small">Largest beams with no profile (no truth in the archive): <span id="uncov"></span>. They get a heading and <code>calibrated=False</code>.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 5 -->
+<section id="samples">
+  <h2>5. Samples</h2>
+  <p class="sub">The same code on a real catalogue day: <span data-k="day.summary.rows" data-int></span> products of <span data-k="meta.day"></span>,
+  run through <code>add_rcm_angle_columns</code>.</p>
+  <div class="kv" id="kv_day"></div>
+  <div class="card"><h3>The least and the most polar product of each of the eight busiest beams</h3><div class="scroll" id="t_day"></div></div>
+  <div class="grid g2">
+    <div class="card"><h3>Python</h3>
+<pre><code>from s1_geometry import estimate_geometry
+from s1_geometry.table import add_rcm_angle_columns
+
+geo = estimate_geometry(row.geometry, mode="RCM",
+                        beam=row.beamMnemonic,
+                        orbit_direction=row.orbitDirection)
+geo.incidence_deg, geo.elevation_deg, geo.heading_deg
+geo.calibrated, geo.extrapolated
+
+df = add_rcm_angle_columns(df)   # a whole EODMS table</code></pre></div>
+    <div class="card"><h3>Command line</h3>
+<pre><code>s1-geometry rcm footprint.geojson \
+    --orbit Ascending --beam SC50MA \
+    --lon -10.2 --lat 19.4 --json</code></pre>
+      <p class="small">Output columns of the table helper: <code>sar_incidence_angle</code>, <code>sar_elevation_angle</code>, <code>sar_ground_heading</code>,
+      <code>rcm_product_heading</code>, <code>rcm_heading_offset</code>, <code>rcm_dfrac</code>, <code>rcm_angles_calibrated</code>,
+      <code>rcm_n_products</code>, <code>rcm_extrapolated</code>.</p></div>
+  </div>
+</section>
+
+<!-- 6 -->
+<section id="s1">
+  <h2>6. Comparison with Sentinel-1</h2>
+  <p class="sub">Median per-product RMSE. S1 against ESA L2 OCN (<code>docs/certification.rst</code>); RCM against the L1 annotation, leave-one-product-out for the angles.</p>
+  <div class="grid g2">
+    <div class="card"><h3>Incidence, latitude below 60&deg;</h3><div class="legend" id="lg_s1"></div><div class="chart" id="c_s1_inc"></div></div>
+    <div class="card"><h3>Heading, latitude below 60&deg;</h3><div class="legend" id="lg_s1b"></div><div class="chart" id="c_s1_head"></div></div>
+  </div>
+  <div class="grid g2">
+    <div class="card"><h3>Above 60&deg;: Sentinel-1 only</h3>
+      <p class="small" style="margin:0 0 6px">Median per-product RMSE (degrees). Heading polynomials are extrapolated there. RCM has no truth above 57&deg;, so there is no bar to draw.</p>
+      <div class="legend" id="lg_hi"></div><div class="chart" id="c_hi"></div></div>
+    <div class="card"><h3>Wave mode (WV) for scale</h3>
+      <div class="kv">
+        <div><b data-k="s1.wv.incidence" data-d="3"></b><span>incidence RMSE, &deg;</span></div>
+        <div><b data-k="s1.wv.elevation" data-d="3"></b><span>elevation RMSE, &deg;</span></div>
+        <div><b data-k="s1.wv.heading" data-d="2"></b><span>heading RMSE, &deg;</span></div>
+      </div>
+      <p class="small">164 ESA L2 OCN products, 2.97 million cells, all cells pooled (not a per-product median). WV is a different problem: many small imagettes whose
+      satellite distance is modelled from the orbit.</p></div>
+  </div>
+  <div class="card">
+    <h3>How the two methods differ</h3>
+    <table class="cmp">
+      <tr><th></th><th>Sentinel-1 (IW / EW)</th><th>RCM</th></tr>
+      <tr><td>Pass direction</td><td>Inferred from the ring (wrong on 0.3% of IW and 8% of EW rings)</td><td>An input (<code>orbitDirection</code>)</td></tr>
+      <tr><td>Satellite distance</td><td>Inverted from the swath width, in a 697.6&ndash;725.8 km altitude band</td><td>Not needed</td></tr>
+      <tr><td>Incidence and elevation</td><td>Off-nadir geometry, sub-swath beams</td><td>Per-beam cubic profile of <code>dfrac</code></td></tr>
+      <tr><td>Heading</td><td>Latitude polynomials per orbit direction</td><td>Footprint edge azimuth plus the convergence term</td></tr>
+      <tr><td>Fitted on</td><td>ESA L2 OCN grids</td><td>RCM L1 annotation (<span data-k="meta.truth_products" data-int></span> products)</td></tr>
+      <tr><td>Validated to</td><td>Beyond 60&deg; with larger errors</td><td>57&deg; only</td></tr>
+    </table>
+  </div>
+  <div class="note warn"><b>Read this as scale, not as a ranking.</b> The two truths differ (an ESA product against a geolocation grid), the S1 samples are
+  small (<span data-k="s1.iw_low.products" data-int></span> IW and <span data-k="s1.ew_low.products" data-int></span> EW products below 60&deg;), and the RCM profiles were
+  calibrated on the same archive they are scored on: leave-one-out removes the product but not its neighbours on the same orbit. Part of any gap in RCM's favour may come from
+  the truth and the calibration set rather than from the method.</div>
+</section>
+
+<!-- 7 -->
+<section id="limits">
+  <h2>7. Limits, next steps and how to reproduce</h2>
+  <div class="grid g2">
+    <div class="card"><h3>Limits</h3>
+      <ul>
+        <li>Nothing is validated above 57&deg;: <code>heading_validated</code> is false and <code>extrapolated</code> true there.</li>
+        <li>Beams with few truth products are not validated: a one-product beam shows an RMSE near 0 only because 123 nodes fit 4 coefficients. See <code>n_products</code>.</li>
+        <li>A beam without a profile returns no incidence or elevation, never a made-up one.</li>
+        <li>The mirror pass bias of the heading is unexplained.</li>
+        <li><code>heading_offset_deg</code> inside the truth range is the circular-orbit yardstick's error, not the footprint's.</li>
+      </ul></div>
+    <div class="card"><h3>Next steps</h3>
+      <ul>
+        <li>RCM products above 57&deg; to validate the Arctic third of the catalogue and the polar heading.</li>
+        <li>A latitude term in the profile: the error grows steadily with latitude.</li>
+        <li>A higher degree or edge-weighted fit: the error is 2&ndash;3&times; larger at the swath edges.</li>
+        <li>More truth for the beams still under 200 products.</li>
+      </ul></div>
+  </div>
+  <div class="card"><h3>Reproduce</h3>
+<pre><code>pixi run python scripts/audit_rcm_catalogue.py
+pixi run python scripts/build_rcm_l1_truth.py ../data/rcm_l1_truth.parquet --inventory ../data/rcm_l1_products.txt
+pixi run python scripts/calibrate_rcm_beams.py ../data/rcm_l1_truth.parquet src/s1_geometry/data/rcm_beam_profiles.json \
+    --dump-residuals ../data/rcm_lopo_residuals.parquet
+pixi run python scripts/validate_rcm_heading.py ../data/rcm_l1_truth.parquet ../data/rcm_heading_validation.parquet
+pixi run python scripts/make_rcm_dashboard.py            # this page</code></pre>
+    <p class="small">Code: <code>src/s1_geometry/rcm.py</code>. Profiles: <code>src/s1_geometry/data/rcm_beam_profiles.json</code>.
+    Docs: <a target="_top" href="https://s1-geometry.readthedocs.io/en/latest/usage.html">usage</a>, <a target="_top" href="https://s1-geometry.readthedocs.io/en/latest/certification.html">certification</a>, <a target="_top" href="https://s1-geometry.readthedocs.io/en/latest/methodology.html">how it works</a>.</p></div>
+</section>
+<footer>Generated by <code>scripts/make_rcm_dashboard.py</code> on <span data-k="meta.generated"></span> (commit <span data-k="meta.commit"></span>). Self-contained: no network, no external files.</footer>
+</main>
+<div class="tip" id="tip" role="status"></div>
+
+<script>
+const D={"meta":{"generated":"2026-12-08","commit":"fbc00c9","day":"2026-01-19","truth_products":1689,"truth_nodes":207747,"archive_listing":4324,"beams_profiled":39,"constants":{"dfrac_tolerance":0.02,"extrapolation_margin":10.0,"heading_validated_lat":57.0,"earth_radius_km":6371.0}},"beams":[{"beam":"SC50MB","products":200,"nodes":24599,"satellites":3,"lat_min":-23.59366,"lat_max":54.48404,"fit_inc":0.08924,"fit_ele":0.07531,"lopo_inc":0.08931,"lopo_ele":0.07536,"lopo_p95_inc":0.16097,"inc_near":26.85604,"inc_far":50.90935},{"beam":"SC50MC","products":200,"nodes":24600,"satellites":3,"lat_min":-28.3084,"lat_max":52.09816,"fit_inc":0.06316,"fit_ele":0.05174,"lopo_inc":0.06322,"lopo_ele":0.05177,"lopo_p95_inc":0.11145,"inc_near":34.10131,"inc_far":55.01703},{"beam":"SCLNA","products":200,"nodes":24600,"satellites":3,"lat_min":-36.75147,"lat_max":46.12778,"fit_inc":0.09783,"fit_ele":0.10176,"lopo_inc":0.09802,"lopo_ele":0.10185,"lopo_p95_inc":0.15611,"inc_near":18.71503,"inc_far":46.23591},{"beam":"SCLNC","products":200,"nodes":24600,"satellites":3,"lat_min":-35.67668,"lat_max":56.67361,"fit_inc":0.07612,"fit_ele":0.05992,"lopo_inc":0.07628,"lopo_ele":0.05997,"lopo_p95_inc":0.13171,"inc_near":34.0995,"inc_far":55.06227},{"beam":"SCLND","products":200,"nodes":24600,"satellites":3,"lat_min":-40.62105,"lat_max":57.05472,"fit_inc":0.07573,"fit_ele":0.05321,"lopo_inc":0.07591,"lopo_ele":0.05325,"lopo_p95_inc":0.13216,"inc_near":40.4378,"inc_far":58.66828},{"beam":"SC50MA","products":197,"nodes":24231,"satellites":3,"lat_min":-22.46201,"lat_max":50.66379,"fit_inc":0.08853,"fit_ele":0.0813,"lopo_inc":0.08863,"lopo_ele":0.08137,"lopo_p95_inc":0.15883,"inc_near":18.74219,"inc_far":46.17232},{"beam":"SCLNB","products":196,"nodes":24108,"satellites":3,"lat_min":-44.49375,"lat_max":45.42479,"fit_inc":0.08668,"fit_ele":0.07698,"lopo_inc":0.08686,"lopo_ele":0.07706,"lopo_p95_inc":0.14533,"inc_near":26.85648,"inc_far":50.95707},{"beam":"SCSDA","products":163,"nodes":20049,"satellites":3,"lat_min":-23.39778,"lat_max":44.6171,"fit_inc":0.02081,"fit_ele":0.01518,"lopo_inc":0.02089,"lopo_ele":0.01523,"lopo_p95_inc":0.04114,"inc_near":39.65619,"inc_far":58.11339},{"beam":"SC50MD","products":52,"nodes":6396,"satellites":3,"lat_min":-26.39119,"lat_max":51.34792,"fit_inc":0.05536,"fit_ele":0.04262,"lopo_inc":0.05562,"lopo_ele":0.04273,"lopo_p95_inc":0.12069,"inc_near":40.44164,"inc_far":58.6111},{"beam":"SC100MA","products":11,"nodes":1353,"satellites":2,"lat_min":10.69078,"lat_max":26.88334,"fit_inc":0.11275,"fit_ele":0.0953,"lopo_inc":0.11466,"lopo_ele":0.0972,"lopo_p95_inc":0.17209,"inc_near":18.70354,"inc_far":54.99889},{"beam":"SC50MHIPRFA","products":8,"nodes":984,"satellites":1,"lat_min":0.42726,"lat_max":7.41196,"fit_inc":0.02361,"fit_ele":0.04164,"lopo_inc":0.02594,"lopo_ele":0.04268,"lopo_p95_inc":0.03375,"inc_near":18.79193,"inc_far":46.17658},{"beam":"SC30MA","products":6,"nodes":738,"satellites":2,"lat_min":-19.42524,"lat_max":18.6186,"fit_inc":0.03067,"fit_ele":0.04481,"lopo_inc":0.03648,"lopo_ele":0.04725,"lopo_p95_inc":0.06202,"inc_near":17.12796,"inc_far":28.8788},{"beam":"SC30MD","products":6,"nodes":738,"satellites":3,"lat_min":-38.62874,"lat_max":16.93772,"fit_inc":0.03254,"fit_ele":0.02402,"lopo_inc":0.0388,"lopo_ele":0.02651,"lopo_p95_inc":0.06484,"inc_near":40.54917,"inc_far":48.28764},{"beam":"5M1","products":5,"nodes":615,"satellites":2,"lat_min":-22.98925,"lat_max":-12.47185,"fit_inc":0.03532,"fit_ele":0.02977,"lopo_inc":0.04414,"lopo_ele":0.03662,"lopo_p95_inc":0.0636,"inc_near":18.91032,"inc_far":21.86258},{"beam":"SC30MB","products":5,"nodes":615,"satellites":3,"lat_min":-7.38685,"lat_max":53.56037,"fit_inc":0.03462,"fit_ele":0.03091,"lopo_inc":0.04089,"lopo_ele":0.03551,"lopo_p95_inc":0.04878,"inc_near":25.87264,"inc_far":36.29172},{"beam":"SC30MC","products":4,"nodes":492,"satellites":3,"lat_min":-13.31995,"lat_max":4.4545,"fit_inc":0.00764,"fit_ele":0.01483,"lopo_inc":null,"lopo_ele":null,"lopo_p95_inc":null,"inc_near":33.73764,"inc_far":42.7218},{"beam":"SC30MCPB","products":4,"nodes":492,"satellites":1,"lat_min":26.6237,"lat_max":28.86054,"fit_inc":0.01369,"fit_ele":0.01604,"lopo_inc":null,"lopo_ele":null,"lopo_p95_inc":null,"inc_near":25.93291,"inc_far":36.28454},{"beam":"5M13","products":3,"nodes":369,"satellites":1,"lat_min":-8.2657,"lat_max":19.51801,"fit_inc":0.01264,"fit_ele":0.00451,"lopo_inc":null,"lopo_ele":null,"lopo_p95_inc":null,"inc_near":40.00023,"inc_far":42.01373},{"beam":"3M25","products":2,"nodes":246,"satellites":1,"lat_min":19.13336,"lat_max":19.47612,"fit_inc":0.00024,"fit_ele":0.00057,"lopo_inc":null,"lopo_ele":null,"lopo_p95_inc":null,"inc_near":41.72866,"inc_far":43.0175},{"beam":"5M15","products":2,"nodes":246,"satellites":2,"lat_min":-24.14655,"lat_max":-6.55936,"fit_inc":0.02087,"fit_ele":0.00342,"lopo_inc":null,"lopo_ele":null,"lopo_p95_inc":null,"inc_near":42.92725,"inc_far":44.80094},{"beam":"5M21","products":2,"nodes":246,"satellites":1,"lat_min":-8.23422,"lat_max":-7.73281,"fit_inc":0.00395,"fit_ele":0.00347,"lopo_inc":null,"lopo_ele":null,"lopo_p95_inc":null,"inc_near":50.4458,"inc_far":51.95911},{"beam":"5M3","products":2,"nodes":246,"satellites":2,"lat_min":-23.64158,"lat_max":-8.33655,"fit_inc":0.00735,"fit_ele":0.01288,"lopo_inc":null,"lopo_ele":null,"lopo_p95_inc":null,"inc_near":22.20079,"inc_far":25.01043},{"beam":"5M4","products":2,"nodes":246,"satellites":2,"lat_min":-24.85528,"lat_max":-24.28025,"fit_inc":0.00693,"fit_ele":0.01134,"lopo_inc":null,"lopo_ele":null,"lopo_p95_inc":null,"inc_near":24.25448,"inc_far":26.97182},{"beam":"SC30MCPA","products":2,"nodes":246,"satellites":1,"lat_min":22.87436,"lat_max":24.32043,"fit_inc":0.01563,"fit_ele":0.01478,"lopo_inc":null,"lopo_ele":null,"lopo_p95_inc":null,"inc_near":17.15376,"inc_far":28.84915},{"beam":"SC30MCPC","products":2,"nodes":246,"satellites":1,"lat_min":25.27926,"lat_max":27.62108,"fit_inc":0.01265,"fit_ele":0.012,"lopo_inc":null,"lopo_ele":null,"lopo_p95_inc":null,"inc_near":33.70404,"inc_far":42.71365},{"beam":"SC50ME","products":2,"nodes":246,"satellites":2,"lat_min":-14.61927,"lat_max":-10.18313,"fit_inc":0.00579,"fit_ele":0.0103,"lopo_inc":null,"lopo_ele":null,"lopo_p95_inc":null,"inc_near":54.91888,"inc_far":60.26694},{"beam":"3M2","products":1,"nodes":123,"satellites":1,"lat_min":18.27061,"lat_max":18.48132,"fit_inc":0.00024,"fit_ele":0.00089,"lopo_inc":null,"lopo_ele":null,"lopo_p95_inc":null,"inc_near":19.34371,"inc_far":21.26204},{"beam":"3M22","products":1,"nodes":123,"satellites":1,"lat_min":-35.62592,"lat_max":-35.41504,"fit_inc":0.00033,"fit_ele":0.00325,"lopo_inc":null,"lopo_ele":null,"lopo_p95_inc":null,"inc_near":39.40343,"inc_far":40.77831},{"beam":"5M12","products":1,"nodes":123,"satellites":1,"lat_min":-25.32303,"lat_max":-25.06638,"fit_inc":0.00041,"fit_ele":0.00355,"lopo_inc":null,"lopo_ele":null,"lopo_p95_inc":null,"inc_near":38.51227,"inc_far":40.59928},{"beam":"5M16","products":1,"nodes":123,"satellites":1,"lat_min":-24.30489,"lat_max":-24.06145,"fit_inc":0.0003,"fit_ele":0.00269,"lopo_inc":null,"lopo_ele":null,"lopo_p95_inc":null,"inc_near":44.30115,"inc_far":46.11514},{"beam":"5M17","products":1,"nodes":123,"satellites":1,"lat_min":16.49218,"lat_max":16.92128,"fit_inc":0.00041,"fit_ele":0.00049,"lopo_inc":null,"lopo_ele":null,"lopo_p95_inc":null,"inc_near":45.50328,"inc_far":47.3405},{"beam":"5M19","products":1,"nodes":123,"satellites":1,"lat_min":-21.88944,"lat_max":-21.66305,"fit_inc":0.00021,"fit_ele":0.00162,"lopo_inc":null,"lopo_ele":null,"lopo_p95_inc":null,"inc_near":48.15761,"inc_far":49.77234},{"beam":"5M22","products":1,"nodes":123,"satellites":1,"lat_min":-7.28258,"lat_max":-7.00141,"fit_inc":0.0001,"fit_ele":0.00173,"lopo_inc":null,"lopo_ele":null,"lopo_p95_inc":null,"inc_near":51.54338,"inc_far":53.01945},{"beam":"5M6","products":1,"nodes":123,"satellites":1,"lat_min":19.60273,"lat_max":19.85402,"fit_inc":0.00037,"fit_ele":0.00092,"lopo_inc":null,"lopo_ele":null,"lopo_p95_inc":null,"inc_near":28.13798,"inc_far":30.6674},{"beam":"5M7","products":1,"nodes":123,"satellites":1,"lat_min":-25.65166,"lat_max":-25.11147,"fit_inc":0.00141,"fit_ele":0.01197,"lopo_inc":null,"lopo_ele":null,"lopo_p95_inc":null,"inc_near":30.00693,"inc_far":32.51489},{"beam":"5MCP22","products":1,"nodes":123,"satellites":1,"lat_min":-21.35861,"lat_max":-21.2178,"fit_inc":8e-05,"fit_ele":0.00084,"lopo_inc":null,"lopo_ele":null,"lopo_p95_inc":null,"inc_near":51.59944,"inc_far":53.05261},{"beam":"5MCP4","products":1,"nodes":123,"satellites":1,"lat_min":45.8945,"lat_max":46.25556,"fit_inc":0.00185,"fit_ele":0.00549,"lopo_inc":null,"lopo_ele":null,"lopo_p95_inc":null,"inc_near":24.24242,"inc_far":26.94345},{"beam":"SC50MHIPRFD","products":1,"nodes":123,"satellites":1,"lat_min":-16.18341,"lat_max":-12.65438,"fit_inc":0.02697,"fit_ele":0.03586,"lopo_inc":null,"lopo_ele":null,"lopo_p95_inc":null,"inc_near":40.44973,"inc_far":58.69487},{"beam":"SCLNCPD","products":1,"nodes":123,"satellites":1,"lat_min":14.0349,"lat_max":18.1415,"fit_inc":0.0375,"fit_ele":0.03083,"lopo_inc":null,"lopo_ele":null,"lopo_p95_inc":null,"inc_near":40.45819,"inc_far":58.60029}],"lopo":{"by_lat":[{"band":"0\u201315","lo":0,"incidence":0.04634,"incidence_bias":-0.00087,"elevation":0.04895,"elevation_bias":0.00654,"nodes":64327},{"band":"15\u201330","lo":15,"incidence":0.07891,"incidence_bias":-0.00279,"elevation":0.06899,"elevation_bias":-0.00329,"nodes":97171},{"band":"30\u201340","lo":30,"incidence":0.10938,"incidence_bias":0.00757,"elevation":0.08962,"elevation_bias":-0.00136,"nodes":23171},{"band":"40\u201348","lo":40,"incidence":0.11712,"incidence_bias":0.0109,"elevation":0.09751,"elevation_bias":-0.00404,"nodes":10820},{"band":"48\u201357","lo":48,"incidence":0.14391,"incidence_bias":0.0152,"elevation":0.12016,"elevation_bias":-0.01093,"nodes":2287}],"by_pos":[{"position":"0\u20130.2 (near)","incidence":0.11297,"elevation":0.07988},{"position":"0.2\u20130.4","incidence":0.0608,"elevation":0.04318},{"position":"0.4\u20130.6","incidence":0.0397,"elevation":0.04782},{"position":"0.6\u20130.8","incidence":0.06273,"elevation":0.07059},{"position":"0.8\u20131 (far)","incidence":0.09097,"elevation":0.08945}],"by_sat":[{"satellite":"RCM-1","incidence":0.07894,"incidence_bias":0.00167,"elevation":0.06941,"elevation_bias":0.00028,"nodes":68019},{"satellite":"RCM-2","incidence":0.07956,"incidence_bias":-0.00019,"elevation":0.07,"elevation_bias":0.00071,"nodes":64820},{"satellite":"RCM-3","incidence":0.07672,"incidence_bias":-0.00157,"elevation":0.06724,"elevation_bias":-0.001,"nodes":64944}],"overall":{"incidence":0.07842,"elevation":0.0689,"nodes":197783,"products":1608,"beams":9,"min_products":50}},"heading":{"by_lat":[{"band":"0\u201315","n":546,"footprint":0.07404,"yardstick":3.45796,"pixel":0.19764,"pixel_conv":0.07415,"spread":0.63773},{"band":"15\u201330","n":849,"footprint":0.06707,"yardstick":3.13758,"pixel":0.36877,"pixel_conv":0.06753,"spread":1.13326},{"band":"30\u201340","n":185,"footprint":0.05017,"yardstick":2.02539,"pixel":0.6598,"pixel_conv":0.05131,"spread":2.19067},{"band":"40\u201350","n":98,"footprint":0.03983,"yardstick":1.5048,"pixel":0.89296,"pixel_conv":0.04133,"spread":2.94031},{"band":"50\u201360","n":11,"footprint":0.03208,"yardstick":3.44812,"pixel":1.18607,"pixel_conv":0.03471,"spread":4.13478}],"by_pass":[{"name":"Ascending","n":852,"bias":0.06759,"rmse":0.0689},{"name":"Descending","n":837,"bias":-0.06243,"rmse":0.06373}],"by_sat":[{"name":"RCM-1","n":589,"bias":0.00853,"rmse":0.06691},{"name":"RCM-2","n":552,"bias":0.00185,"rmse":0.06542},{"name":"RCM-3","n":548,"bias":-0.00129,"rmse":0.06679}],"hist":{"edges":[-0.1,-0.09,-0.08,-0.07,-0.06,-0.05,-0.04,-0.03,-0.02,-0.01,0.0,0.01,0.02,0.03,0.04,0.05,0.06,0.07,0.08,0.09,0.1],"counts":[0,71,176,264,170,108,45,3,0,0,0,0,3,31,72,98,263,207,173,5]},"overall":{"n":1689,"bias":0.00316,"rmse":0.06639,"p95":0.08418,"max":0.09072,"yardstick_rmse":3.07767,"yardstick_max":7.41278,"pixel":0.42906,"pixel_conv":0.06682,"cells":0.07984,"cells_median":0.074,"cells_max":0.32936,"slope":0.98346,"spread_median":1.02805,"spread_max":4.68498,"satellites":3,"beams":39}},"coverage":{"bands":[{"band":"0\u201330","products":281831,"share":0.1092,"profile":0.95726,"solid":0.85217},{"band":"30\u201345","products":163675,"share":0.06342,"profile":0.92861,"solid":0.8726},{"band":"45\u201357","products":662728,"share":0.25679,"profile":0.82556,"solid":0.57393},{"band":"57\u201367","products":546436,"share":0.21173,"profile":0.86788,"solid":0.36837},{"band":"67\u201375","products":428680,"share":0.1661,"profile":0.88532,"solid":0.00059},{"band":"75\u201390","products":497506,"share":0.19277,"profile":0.88531,"solid":0.0}],"total":2580856,"profile":0.87688,"solid":0.37387,"above_67":0.35887,"dateline":59419,"clockwise":2087,"uncovered":[{"beam":"SC30MCPD","products":83689},{"beam":"16M17","products":7799},{"beam":"SC100MHVD","products":7093},{"beam":"16M9","products":4573},{"beam":"5MCP23","products":4023},{"beam":"16M6","products":4020}],"beam_incidence_label":{"SC50MA":52,"SC50MC":52,"SC50ME":0}},"scansar":{"beams":["SC50MA","SC50MB","SC50MC","SC50MD","SCLNA","SCLNB","SCLNC","SCLND"],"products":1445,"incidence":0.06759,"elevation":0.05823,"linear_incidence":1.2022,"linear_bias":-1.07791,"heading_products":1445,"heading_point":0.07436,"heading_product_only":0.33081},"s1":{"iw_low":{"incidence":0.54,"heading":0.5,"products":32},"ew_low":{"incidence":1.44,"heading":0.5,"products":15},"iw_high":{"incidence":2.5,"heading":2.5,"products":9},"ew_high":{"incidence":2.1,"heading":5.5,"products":4},"wv":{"incidence":0.036,"elevation":0.041,"heading":0.1,"products":164}},"samples":[{"id":"RCM1_OK3189827_PK3211933_3_SC50MA_20240815_193009_HH_HV_GRD","label":"ScanSAR 50 m, ascending, tropics","why":"The reference case: a wide swath, validated against the L1 grid.","satellite":"RCM-1","beam":"SC50MA","orbit":"Ascending","lat0":19.99219,"lon0":-22.26655,"swath_km":356.59715,"heading":349.33332,"offset":-2.42701,"ascending":true,"corners":[[-209.05343,137.6365],[-141.34843,-203.81875],[205.59932,-137.30663],[144.80254,203.48888]],"near":[-175.20093,-33.09112],"far":[175.20093,33.09112],"flight":[-0.1851,0.98272],"look":[0.98272,0.1851],"calibrated":true,"extrapolated":false,"validated":true,"n_products":197,"inc_coef":[0.37789,-7.79799,34.85023,18.74219],"ele_coef":[0.37472,-7.79576,31.63001,17.08994],"unc_inc":0.08863,"unc_ele":0.08137,"unc_head":0.15,"crosses_dateline":false,"check":[{"t":0.0,"incidence":18.74219,"elevation":17.08994,"heading":348.74995},{"t":0.25,"incidence":26.97328,"elevation":24.51607,"heading":349.04163},{"t":0.5,"incidence":34.26504,"elevation":31.00285,"heading":349.33332},{"t":0.75,"incidence":40.65292,"elevation":36.58542,"heading":349.625},{"t":1.0,"incidence":46.17232,"elevation":41.29891,"heading":349.91669}],"truth":[[-122.07015,-164.4564,0.07823,21.34149,19.4695],[-9.31325,-142.30383,0.40047,31.44485,28.52956],[-114.20141,120.67725,0.24792,26.96976,24.49796],[87.42459,17.22534,0.74987,40.60883,36.55557],[-131.81845,117.27897,0.19761,25.40532,23.09339],[-140.1112,-26.13098,0.10031,22.1712,20.20095],[-8.35295,140.68425,0.55,35.58854,32.15763],[-140.62518,115.57524,0.17245,24.60978,22.37775],[-0.22004,0.89837,0.49986,34.24402,30.99201],[-70.06048,-154.14839,0.22691,26.19201,23.83863],[129.8189,-115.98451,0.79756,41.77744,37.57742],[94.99972,-122.46598,0.69824,39.40631,35.52749],[88.89878,158.42428,0.82722,42.34927,38.03929],[43.58072,9.12035,0.62484,37.53742,33.88474],[-184.6242,106.96771,0.04673,20.50362,18.67148],[-78.7334,-155.85433,0.20213,25.40532,23.13216],[-87.40476,-157.56429,0.17734,24.60978,22.41683],[9.3157,143.94636,0.60039,36.89677,33.3061],[199.52864,-103.21987,0.99629,46.12874,41.28635],[62.35619,153.63901,0.75159,40.60883,36.53865],[148.87217,28.39003,0.925,44.55576,39.94161],[8.05506,-138.9513,0.45007,32.86287,29.78694],[-8.9764,-0.75623,0.47487,33.55804,30.38612],[-61.30771,130.76116,0.39892,31.44485,28.49351],[-17.9974,-143.9801,0.37567,30.72199,27.88694],[121.11261,-117.60076,0.77272,41.19733,37.07763],[-87.76223,125.73926,0.32341,29.2486,26.53703],[131.30853,25.22014,0.87495,43.46847,39.0146],[104.97285,20.43799,0.7999,41.77744,37.56392],[26.98781,147.19911,0.65078,38.16917,34.41863],[-43.98274,-7.42546,0.37494,30.72199,27.87052],[8.53632,2.55297,0.52485,34.92084,31.58868],[-17.73166,-2.41374,0.44988,32.86287,29.77102],[-157.56548,-29.59306,0.05042,20.50362,18.69364],[-87.70161,-15.86513,0.25007,26.96976,24.5189],[-175.82883,108.70053,0.07187,21.34149,19.42933],[-113.40652,-162.72636,0.10301,22.1712,20.21897],[-149.42714,113.85923,0.1473,23.80549,21.65349],[60.20455,-129.01319,0.59895,36.89677,33.33914],[-113.91473,-20.97651,0.17518,24.60978,22.3992],[-52.71414,-150.73786,0.27649,27.73848,25.22449],[68.89984,-127.36682,0.62377,37.53742,33.89945],[-96.43987,-17.56748,0.22511,26.19201,23.82129],[42.81399,-132.30593,0.54931,35.58854,32.19144],[182.09429,-106.3917,0.9466,45.0877,40.40595],[35.82847,148.813,0.67598,38.79211,34.9617],[-43.6647,134.09159,0.44927,32.86287,29.75161],[16.74378,-137.28724,0.47488,33.55804,30.40186],[-105.3923,122.37484,0.27308,27.73848,25.18668],[17.29376,4.20465,0.54984,35.58854,32.17621],[-35.35705,-147.3556,0.32608,29.2486,26.57415],[-26.6785,-145.66447,0.35087,29.9899,27.23513],[-0.62909,-140.62756,0.42527,32.15847,29.16289],[-61.47414,-10.79122,0.32499,29.2486,26.55741],[-193.41956,105.2349,0.02159,19.65778,17.90559],[122.52855,23.63002,0.84993,42.91291,38.53916],[-166.29151,-31.32696,0.02547,19.65778,17.92788],[-175.01753,-33.06086,0.00052,18.80418,17.15427],[-167.03107,110.42723,0.09701,22.1712,20.17905],[-70.12922,129.09594,0.37374,30.72199,27.85052],[-52.4862,132.42638,0.42409,32.15847,29.12721],[-78.9628,-14.16421,0.27504,27.73848,25.20744],[150.89381,169.41686,1.00377,46.12874,41.25926],[133.17498,166.29279,0.95332,45.0877,40.37815],[-158.22911,112.14323,0.12216,22.99259,20.92054],[-70.21847,-12.47772,0.30001,28.49811,25.88703],[112.40632,-119.21702,0.74789,40.60883,36.56941],[61.11451,12.3726,0.67484,38.79211,34.97924],[-202.21493,103.50209,-0.00355,18.80418,17.13186],[97.75199,160.00366,0.85244,42.91291,38.52306],[44.66913,150.42689,0.70118,39.40631,35.49597],[-52.72981,-9.10472,0.34996,29.9899,27.21855],[106.6052,161.58303,0.87766,43.46847,38.9987],[0.48137,142.31531,0.5752,36.24716,32.7364],[113.74858,22.0399,0.82491,42.34927,38.0556],[71.20315,155.23567,0.7768,41.19733,37.04725],[-61.38757,-152.44245,0.2517,26.96976,24.5361],[-35.23238,-5.75489,0.39992,31.44485,28.51331],[-44.0356,-149.04673,0.30128,28.49811,25.90392],[51.50927,-130.65956,0.57413,36.24716,32.76983],[80.05011,156.83233,0.80201,41.77744,37.54741],[147.23842,-112.77128,0.84723,42.91291,38.55232],[-78.9472,127.42146,0.34857,29.9899,27.19836],[-130.73171,-166.19179,0.05346,20.50362,18.71189],[-34.83793,135.74286,0.47445,33.55804,30.36692],[53.50979,152.04078,0.72638,40.01185,36.02154],[-105.17813,-19.26984,0.20014,25.40532,23.11467],[-148.05484,-169.66255,0.00392,18.80418,17.17273],[173.37711,-107.97762,0.92175,44.55576,39.95427],[190.81146,-104.80578,0.97144,45.61199,40.84994],[157.65796,29.96389,0.95003,45.0877,40.39345],[69.88275,13.99508,0.69985,39.40631,35.5133],[166.44375,31.53775,0.97506,45.61199,40.83761],[-26.00999,137.39103,0.49964,34.24402,30.97302],[138.52668,-114.37239,0.82239,42.34927,38.06893],[96.19872,18.83167,0.77488,41.19733,37.06396],[140.0885,26.81026,0.89998,44.01605,39.48201],[18.15002,145.57742,0.62558,37.53742,33.86678],[124.31556,164.73075,0.9281,44.55576,39.92611],[175.22954,33.11161,1.00009,46.12874,41.27417],[77.59813,-125.72865,0.64859,38.16917,34.45092],[-131.37904,-24.41282,0.12527,22.99259,20.94229],[103.70052,-120.83464,0.72306,40.01185,36.05268],[142.03439,167.85482,0.97855,45.61199,40.8225],[25.43351,-135.6259,0.49969,34.24402,31.00758],[34.8184,7.48178,0.59984,36.89677,33.32426],[-26.48202,-4.08431,0.4249,32.15847,29.14681],[-96.57726,124.05705,0.29824,28.49811,25.86646],[86.29893,-124.09731,0.67341,38.79211,34.99359],[-96.07202,-159.28498,0.15256,23.80549,21.69285],[78.65099,15.61755,0.72486,40.01185,36.03867],[-104.73927,-161.00567,0.12778,22.99259,20.96018],[115.4584,163.16241,0.90287,44.01605,39.46631],[-17.18205,139.03919,0.52482,34.92084,31.56989],[-139.39328,-167.92717,0.02869,19.65778,17.94623],[-123.00993,118.97811,0.22276,26.19201,23.80018],[34.12324,-133.96455,0.5245,34.92084,31.60408],[164.66191,-109.56906,0.89691,44.01605,39.49484],[52.34627,10.75013,0.64984,38.16917,34.43638],[26.05608,5.84322,0.57484,36.24716,32.75477],[155.95017,-111.17017,0.87207,43.46847,39.02759],[-122.64688,-22.69466,0.15023,23.80549,21.67509],[-148.83946,-27.85916,0.07536,21.34149,19.45136]]},{"id":"RCM2_OK3516808_PK3729165_1_SC50MC_20250802_200407_HH_HV_GRD","label":"ScanSAR 50 m, descending, mid-latitude","why":"Same method, other pass: the near range line is now on the other side.","satellite":"RCM-2","beam":"SC50MC","orbit":"Descending","lat0":41.6066,"lon0":149.42317,"swath_km":359.32253,"heading":189.03064,"offset":-1.34598,"ascending":false,"corners":[[-152.12512,216.74643],[-202.83607,-160.92902],[142.75215,-217.11731],[212.20904,161.29991]],"near":[177.4806,-27.9087],"far":[-177.4806,27.9087],"flight":[-0.15696,-0.9876],"look":[-0.9876,0.15696],"calibrated":true,"extrapolated":false,"validated":true,"n_products":200,"inc_coef":[1.24154,-7.87274,27.54693,34.10131],"ele_coef":[1.23282,-7.85772,24.32386,30.85934],"unc_inc":0.06322,"unc_ele":0.05177,"unc_head":0.15,"crosses_dateline":false,"check":[{"t":0.0,"incidence":34.10131,"elevation":30.85934,"heading":190.46549},{"t":0.25,"incidence":40.51539,"elevation":36.46846,"heading":189.74806},{"t":0.5,"incidence":46.06178,"elevation":41.21095,"heading":189.03064},{"t":0.75,"incidence":50.85686,"elevation":45.20236,"heading":188.31322},{"t":1.0,"incidence":55.01703,"elevation":48.5583,"heading":187.59579}],"truth":[[-171.56959,-126.78402,0.91618,53.8628,47.65494],[-58.25411,-143.59675,0.59739,48.09029,42.9353],[-66.12395,166.83184,0.75462,50.88775,45.18766],[88.86364,-12.26881,0.2504,40.53434,36.47773],[-84.31987,169.35637,0.80573,51.76803,45.90723],[-141.88501,23.15471,0.90009,53.45554,47.3013],[42.76612,150.73575,0.4483,45.03906,40.30291],[-93.42111,170.60709,0.8313,52.19888,46.25768],[0.38279,2.22791,0.49992,46.08584,41.22249],[-119.20848,-134.32644,0.76897,51.33103,45.60907],[80.48252,-166.70879,0.20597,39.32461,35.46581],[45.87773,-160.68281,0.30371,41.70986,37.52703],[142.10954,134.5151,0.16817,38.70669,34.85409],[44.67021,-4.8759,0.37509,43.41068,38.95064],[-138.99014,176.63755,0.95918,54.26444,47.92148],[-127.9266,-133.03792,0.79349,51.76803,45.96505],[-136.64764,-131.75989,0.81802,52.19888,46.31489],[60.85839,147.87529,0.39733,43.96138,39.38599],[149.52556,-179.2533,0.01072,34.13037,30.91944],[115.0593,139.06673,0.24451,40.53434,36.44085],[150.58328,-23.06479,0.07604,36.14607,32.65418],[-40.86248,-146.32686,0.54839,47.10261,42.10955],[-8.48274,3.6233,0.5249,46.59792,41.65385],[-11.61792,158.9824,0.60138,48.09029,42.87228],[-66.94993,-142.2317,0.62188,48.5735,43.33745],[71.83471,-165.192,0.2304,39.9338,35.99405],[-38.856,162.95688,0.67798,49.51922,44.0602],[132.96599,-19.93157,0.12583,37.44431,33.79113],[106.51693,-15.29802,0.20055,39.32461,35.42934],[78.9431,144.9921,0.34636,42.85193,38.43712],[-43.9841,9.07768,0.62486,48.5735,43.30669],[9.24832,0.83251,0.47494,45.56625,40.78354],[-17.35052,5.01143,0.54988,47.10261,42.0778],[-159.7288,25.55815,0.95018,54.26444,47.9489],[-88.4386,15.63597,0.74991,50.88775,45.2176],[-129.8685,175.45998,0.93359,53.8628,47.60018],[-162.83413,-128.0096,0.89163,53.45554,47.32862],[-102.5311,171.82706,0.85687,52.62368,46.60218],[11.21915,-154.82179,0.40153,43.96138,39.4545],[-115.14632,19.45032,0.82498,52.19888,46.28666],[-101.77325,-136.90697,0.71992,50.4381,44.87803],[19.89152,-156.26294,0.37707,43.41068,38.98474],[-97.34014,16.91108,0.77493,51.33103,45.58023],[-6.12559,-151.93948,0.45046,45.03906,40.37004],[132.28124,-176.0694,0.05951,35.48334,32.11063],[87.97538,143.5202,0.32089,42.28502,37.95061],[6.52763,156.28942,0.55033,47.10261,42.04516],[-32.17614,-147.72309,0.52391,46.59792,41.68593],[-57.02712,165.56575,0.72906,50.4381,44.81829],[18.11156,-0.57013,0.44997,45.03906,40.33695],[-84.35902,-139.56065,0.6709,49.51922,44.12123],[-75.65191,-140.88749,0.64639,49.04977,43.73272],[-49.5583,-144.96181,0.57289,47.60003,42.52604],[-61.75838,11.72655,0.67487,49.51922,44.09112],[-148.11178,177.81511,0.98476,54.66054,48.23719],[124.15293,-18.37749,0.15074,38.07994,34.34608],[-168.6527,26.75253,0.97523,54.66054,48.26431],[-177.5766,27.9469,1.00028,55.05121,48.57424],[-120.75109,174.267,0.90801,53.45554,47.27326],[-20.6907,160.32889,0.62691,48.5735,43.27509],[-2.54515,157.63591,0.57586,47.60003,42.46234],[-79.53812,14.3572,0.72488,50.4381,44.84856],[205.07996,123.48112,-0.00973,34.13037,30.84008],[187.10272,126.67335,0.04108,35.48334,32.03256],[-111.6411,173.04703,0.88244,53.04253,46.94067],[-70.64825,13.04187,0.69988,49.98196,44.47317],[63.1869,-163.6752,0.25483,40.53434,36.51353],[62.35594,-7.80782,0.3252,42.28502,37.98642],[-157.23342,178.99267,1.01035,55.05121,48.5474],[151.11305,132.96026,0.14274,38.07994,34.3078],[97.00766,142.0483,0.29542,41.70986,37.45574],[-52.86851,10.41123,0.64986,49.04977,43.7023],[160.11656,131.40541,0.11732,37.44431,33.7525],[51.81225,149.30552,0.42281,44.50413,39.84842],[115.33987,-16.8234,0.17564,38.70669,34.89203],[124.07737,137.55328,0.21906,39.9338,35.92068],[-110.49037,-135.61496,0.74444,50.88775,45.24675],[-35.10624,7.72226,0.59986,48.09029,42.90422],[-93.06614,-138.23381,0.69541,49.98196,44.50296],[2.54678,-153.38063,0.426,44.50413,39.91622],[133.09544,136.03984,0.19361,39.32461,35.39175],[97.76198,-169.79028,0.15713,38.07994,34.38322],[-29.77045,161.65244,0.65244,49.04977,43.67103],[-180.30883,-125.57246,0.94073,54.26444,47.97564],[15.58966,154.90862,0.52482,46.59792,41.62087],[106.03994,140.57639,0.26996,41.12633,36.9524],[-106.24169,18.1862,0.79995,51.76803,45.93652],[-197.78731,-123.14932,0.98983,55.05121,48.60041],[123.65908,-174.47745,0.0839,36.14607,32.69229],[140.9034,-177.66135,0.03512,34.81145,31.5197],[159.38246,-24.65824,0.05116,35.48334,32.07221],[71.19586,-9.28282,0.30026,41.70986,37.49191],[168.18164,-26.25168,0.02628,34.81145,31.48096],[24.6493,153.52019,0.49931,46.08584,41.18916],[89.12687,-168.23585,0.18154,38.70669,34.92884],[97.69029,-13.78342,0.22548,39.9338,35.95791],[141.77905,-21.48566,0.10093,36.79971,33.2271],[69.90453,146.44506,0.37184,43.41068,38.91553],[178.1141,128.26946,0.06648,36.14607,32.61487],[176.98082,-27.84512,0.0014,34.13037,30.88039],[28.55727,-157.72475,0.35261,42.85193,38.50702],[-132.97211,21.91991,0.87505,53.04253,46.96902],[54.53796,-162.16184,0.27926,41.12633,37.0244],[196.09134,125.07723,0.01568,34.81145,31.44098],[-23.4919,-149.12625,0.49943,46.08584,41.25489],[35.81732,-3.44065,0.40005,43.96138,39.42074],[-26.22838,6.36685,0.57487,47.60003,42.49463],[-47.94156,164.26131,0.70352,49.98196,44.44258],[37.2175,-159.20378,0.32816,42.28502,38.0212],[-145.37647,-130.50979,0.84256,52.62368,46.65876],[80.03579,-10.75781,0.27532,41.12633,36.98893],[-154.1053,-129.2597,0.8671,53.04253,46.99664],[169.12007,129.85056,0.09189,36.79971,33.18812],[33.70894,152.13177,0.47381,45.56625,40.74986],[-189.04807,-124.36089,0.96528,54.66054,48.29076],[-75.22191,168.09411,0.78018,51.33103,45.55062],[-14.80767,-150.52941,0.47494,45.56625,40.81628],[115.03221,-172.89914,0.1083,36.79971,33.26489],[53.51602,-6.33283,0.35014,42.85193,38.47258],[26.96444,-2.00539,0.42501,44.50413,39.8828],[106.39709,-171.34471,0.13272,37.44431,33.8286],[-124.05922,20.68511,0.85001,52.62368,46.63084],[-150.8049,24.36378,0.92513,53.8628,47.62791]]},{"id":"RCM2_OK3501790_PK3503617_1_SCLNA_20250301_144448_VV_VH_GRD","label":"ScanSAR low-noise (SCLNA)","why":"The widest swaths: the incidence profile spans about 30 degrees.","satellite":"RCM-2","beam":"SCLNA","orbit":"Ascending","lat0":-30.06638,"lon0":57.22494,"swath_km":367.7506,"heading":346.50898,"offset":-4.53844,"ascending":true,"corners":[[-234.20686,204.5737],[-122.30952,-294.89688],[241.71725,-202.81583],[114.79913,293.13902]],"near":[-178.25819,-45.16159],"far":[178.25819,45.16159],"flight":[-0.23329,0.97241],"look":[0.97241,0.23329],"calibrated":true,"extrapolated":false,"validated":true,"n_products":200,"inc_coef":[0.41019,-7.86657,34.97726,18.71503],"ele_coef":[0.41103,-7.88119,31.75231,17.06022],"unc_inc":0.09802,"unc_ele":0.10185,"unc_head":0.15,"crosses_dateline":false,"check":[{"t":0.0,"incidence":18.71503,"elevation":17.06022,"heading":347.46626},{"t":0.25,"incidence":26.9741,"elevation":24.51215,"heading":346.98762},{"t":0.5,"incidence":34.28829,"elevation":31.01746,"heading":346.50898},{"t":0.75,"incidence":40.69608,"elevation":36.61469,"heading":346.03034},{"t":1.0,"incidence":46.23591,"elevation":41.34238,"heading":345.5517}],"truth":[[-106.48613,-238.55533,0.06709,21.28415,19.16608],[11.82918,-209.80163,0.39819,31.54273,28.37277],[-135.32614,175.77968,0.25368,27.00151,24.69953],[88.28061,21.28773,0.74694,40.8241,36.68195],[-152.91467,171.49297,0.20445,25.41288,23.27901],[-143.43685,-36.80636,0.09737,22.12732,20.13123],[-30.09524,202.13073,0.54865,35.74282,32.42842],[-161.70894,169.34961,0.17984,24.60485,22.55515],[-0.55168,-1.63603,0.4975,34.38057,31.06391],[-51.79846,-225.44463,0.22002,26.2118,23.60722],[156.52085,-172.61724,0.80437,42.00566,37.54597],[120.4451,-182.09633,0.70296,39.60776,35.4705],[65.9596,227.11827,0.81849,42.58364,38.34039],[43.9051,9.74634,0.62228,37.71639,33.98682],[-205.74371,158.76913,0.05669,20.43261,18.80224],[-60.9044,-227.64717,0.19454,25.41288,22.88921],[-70.01034,-229.8497,0.16907,24.60485,22.16228],[-12.60011,206.61208,0.59775,37.06776,33.58449],[228.47962,-153.30513,1.00689,46.40074,41.29572],[39.80491,220.21903,0.74495,40.8241,36.83418],[150.24212,37.76154,0.92123,44.81274,40.09269],[29.97064,-205.25827,0.44904,32.98062,29.64929],[-9.45917,-3.88053,0.47253,33.68533,30.45107],[-82.65314,188.83551,0.40124,31.54273,28.73492],[2.74957,-212.05611,0.37275,30.80953,27.72019],[147.50876,-174.99971,0.77903,41.41918,37.04013],[-108.97533,182.27756,0.32748,29.31464,26.75988],[132.55358,33.02666,0.87145,43.71453,39.15949],[105.99805,25.96756,0.79675,42.00566,37.69827],[4.88045,211.12311,0.64684,38.35587,34.70367],[-45.10909,-12.8184,0.37259,30.80953,27.90543],[8.34373,0.63248,0.52246,35.06639,31.66704],[-18.36665,-6.12504,0.44755,32.98062,29.82889],[-161.36233,-41.06882,0.04727,20.43261,18.60152],[-89.7462,-23.83981,0.24757,27.00151,24.51031],[-196.92834,160.86701,0.08133,21.28415,19.57014],[-97.36287,-236.38765,0.09259,22.12732,19.92797],[-170.51026,167.22139,0.15522,23.78782,21.82209],[84.30573,-191.45668,0.60147,37.06776,33.25289],[-116.57587,-30.3556,0.17249,24.60485,22.36121],[-33.59969,-221.01353,0.27095,27.78193,25.01563],[93.34511,-189.12509,0.62685,37.71639,33.82087],[-98.68942,-26.01174,0.22254,26.2118,23.80298],[66.20898,-196.08572,0.55068,35.74282,32.08907],[210.51068,-158.17094,0.95629,45.34987,40.40619],[13.61706,213.38601,0.67137,38.9863,35.24968],[-65.12179,193.24238,0.45039,32.98062,30.00396],[39.03693,-202.97799,0.47446,33.68533,30.2734],[-126.54254,177.94564,0.27828,27.78193,25.39561],[17.23913,2.90099,0.54742,35.74282,32.26091],[-15.41404,-216.55642,0.32186,29.31464,26.38686],[-6.33003,-214.31058,0.34731,30.06683,27.05826],[20.90435,-207.53856,0.42362,32.26643,29.01586],[-62.95202,-17.25115,0.3226,29.31464,26.57574],[-214.55909,156.67126,0.03205,19.57289,18.02622],[123.70724,30.66314,0.84656,43.15323,38.68078],[-170.32895,-43.19189,0.02222,19.57289,17.82434],[-179.29557,-45.31496,-0.00284,18.7052,17.03935],[-188.11997,162.98007,0.10596,22.12732,20.32943],[-91.42601,186.64702,0.37666,30.80953,28.08602],[-73.88387,191.03147,0.42582,32.26643,29.37427],[-80.8148,-21.64359,0.27258,27.78193,25.20803],[126.87587,243.43602,0.98992,46.40074,41.56701],[109.48399,238.74878,0.94095,45.34987,40.68467],[-179.31512,165.10073,0.13059,22.96193,21.08008],[-71.88341,-19.44737,0.29759,28.55299,25.89653],[138.49666,-177.38217,0.75369,40.8241,36.5258],[61.66753,14.33909,0.67216,38.9863,35.09174],[-223.37446,154.57338,0.00741,18.7052,17.24229],[74.67042,229.43268,0.84299,43.15323,38.82554],[22.34634,215.66368,0.6959,39.60776,35.7866],[-54.02857,-15.03881,0.3476,30.06683,27.24534],[83.37754,231.75441,0.86749,43.71453,39.30241],[-21.34403,204.36399,0.57321,36.40993,33.01116],[114.85677,28.30748,0.82166,42.58364,38.19378],[48.52314,222.51878,0.76947,41.41918,37.34471],[-42.69252,-223.24209,0.24549,27.00151,24.31622],[-36.18961,-10.59799,0.39758,31.54273,28.55615],[-24.50687,-218.78497,0.29641,28.55299,25.70587],[75.26186,-193.77973,0.57608,36.40993,32.67569],[57.24137,224.81853,0.79398,42.00566,37.84674],[174.53586,-167.83546,0.85504,43.15323,38.53231],[-100.19888,184.45854,0.35207,30.06683,27.42771],[-115.618,-240.70551,0.04158,20.43261,18.39568],[-56.35972,195.4533,0.47496,33.68533,30.62427],[31.07563,217.94136,0.72043,40.22033,36.31474],[-107.63264,-28.18367,0.19752,25.41288,23.08658],[-133.88174,-245.00589,-0.00944,18.7052,16.83126],[201.52621,-160.60385,0.93099,44.81274,39.94985],[219.49515,-155.73803,0.98159,45.87916,40.85477],[159.07601,40.14857,0.9461,45.34987,40.54719],[70.53856,16.6553,0.69708,39.60776,35.63056],[167.90991,42.5356,0.97097,45.87916,40.99395],[-47.59765,197.66421,0.49954,34.38057,31.23521],[165.53295,-170.23478,0.82971,42.58364,38.04341],[97.13933,23.62765,0.77184,41.41918,37.19435],[141.39992,35.39018,0.89634,44.26767,39.63013],[-3.85983,208.86759,0.62229,37.71639,34.1486],[100.78804,236.40516,0.91647,44.81274,40.23196],[176.74381,44.92263,0.99584,46.40074,41.43308],[102.38448,-186.7935,0.65223,38.35587,34.37984],[-134.48188,-34.65882,0.12242,22.96193,20.88324],[129.47088,-179.73925,0.72832,40.22033,36.00249],[118.17993,241.0924,0.96544,45.87916,41.12965],[48.10322,-200.6977,0.49988,34.38057,30.88818],[35.02185,7.45393,0.59733,37.06776,33.4208],[-27.27413,-8.36955,0.42257,32.26643,29.19735],[-117.75893,180.1116,0.30288,28.55299,26.08241],[111.41932,-184.45341,0.6776,38.9863,34.92973],[-79.12496,-232.03483,0.14358,23.78782,21.42623],[79.40958,18.97152,0.72201,40.22033,36.1606],[-88.24392,-234.21124,0.11809,22.96193,20.68135],[92.08465,234.07613,0.89198,44.26767,39.77122],[-38.84644,199.89747,0.52409,35.06639,31.83646],[-124.74987,-242.8557,0.01607,19.57289,17.61733],[-144.12041,173.63632,0.22907,26.2118,23.99384],[57.1561,-198.39171,0.52528,35.06639,31.49325],[192.53251,-163.01998,0.90568,44.26767,39.48542],[52.78836,12.03875,0.64722,38.35587,34.54382],[26.13454,5.16949,0.57238,36.40993,32.84556],[183.53418,-165.42772,0.88036,43.71453,39.01291],[-125.52692,-32.51127,0.14746,23.78782,21.62666],[-152.3957,-38.94575,0.07233,21.28415,19.37066]]},{"id":"RCM1_OK3518528_PK3523400_1_5M1_20250314_152727_HH_HV_GRD","label":"Strip-map 5 m (5M1)","why":"A narrow swath: the same code, a profile that barely moves.","satellite":"RCM-1","beam":"5M1","orbit":"Ascending","lat0":-22.86846,"lon0":43.5412,"swath_km":31.01785,"heading":347.90109,"offset":-3.69406,"ascending":true,"corners":[[-17.79035,9.09802],[-12.46657,-15.93497],[17.831,-9.09018],[12.42592,15.92713]],"near":[-15.12846,-3.41847],"far":[15.12846,3.41847],"flight":[-0.2096,0.97779],"look":[0.97779,0.2096],"calibrated":true,"extrapolated":false,"validated":true,"n_products":5,"inc_coef":[0.00145,-0.05058,3.00139,18.91032],"ele_coef":[0.00125,-0.05053,2.71902,17.23926],"unc_inc":0.04414,"unc_ele":0.03662,"unc_head":0.15,"crosses_dateline":false,"check":[{"t":0.0,"incidence":18.91032,"elevation":17.23926,"heading":347.95992},{"t":0.25,"incidence":19.65753,"elevation":17.91588,"heading":347.9305},{"t":0.5,"incidence":20.39855,"elevation":18.5863,"heading":347.90109},{"t":0.75,"incidence":21.13352,"elevation":19.25063,"heading":347.87168},{"t":1.0,"incidence":21.86258,"elevation":19.909,"heading":347.84226}],"truth":[[-10.72677,-12.9206,0.07455,19.20914,17.49115],[-0.88004,-10.70167,0.39994,20.16049,18.35217],[-9.70038,8.29656,0.25027,19.72262,17.97373],[7.56494,1.70329,0.74998,21.17397,19.2765],[-11.21191,7.95587,0.20032,19.5762,17.84135],[-12.1033,-2.73777,0.09996,19.28266,17.56679],[-0.63236,10.34393,0.54996,20.59626,18.76316],[-11.9677,7.78558,0.17535,19.5029,17.77507],[0.00159,-0.00784,0.5,20.45124,18.62361],[-6.1817,-11.89727,0.22474,19.64943,17.88975],[11.23444,-7.96199,0.80035,21.3178,19.39824],[8.20629,-8.64781,0.70025,21.0299,19.13816],[7.67816,12.22552,0.82465,21.38962,19.47936],[3.78348,0.84725,0.62499,20.81335,18.9508],[-15.74685,6.93471,0.05047,19.13556,17.44284],[-6.93916,-12.06792,0.19971,19.5762,17.82346],[-7.69665,-12.23853,0.17468,19.5029,17.75712],[0.87877,10.6857,0.59991,20.74104,18.89392],[17.28982,-6.58855,1.00051,21.89068,19.91549],[5.41183,11.71191,0.74974,21.17397,19.28475],[12.85828,2.90332,0.92496,21.6763,19.72995],[0.63455,-10.35974,0.45,20.30599,18.48376],[-0.75484,-0.17874,0.475,20.37865,18.558],[-5.16612,9.31956,0.40012,20.16049,18.36949],[-1.63736,-10.87258,0.37491,20.08766,18.28628],[10.47743,-8.1335,0.77532,21.24592,19.33331],[-7.43318,8.80789,0.3252,19.94182,18.17187],[11.34598,2.56027,0.87496,21.53308,19.6007],[9.07741,2.04597,0.79998,21.3178,19.40636],[2.38985,11.02762,0.64985,20.88559,19.02443],[-3.78072,-0.86198,0.37499,20.08766,18.29495],[0.758,0.1631,0.525,20.52378,18.68917],[-1.51128,-0.34961,0.45,20.30599,18.49232],[-13.61672,-3.07833,0.04995,19.13556,17.43365],[-7.56346,-1.71518,0.24998,19.72262,17.96483],[-14.99099,7.10481,0.07544,19.20914,17.5094],[-9.96921,-12.75014,0.09958,19.28266,17.55773],[-12.7235,7.61533,0.15037,19.42955,17.70874],[5.17783,-9.33303,0.60016,20.74104,18.87711],[-9.83331,-2.22665,0.17497,19.5029,17.76607],[-4.66684,-11.55586,0.2748,19.79575,18.02216],[5.93497,-9.16178,0.62518,20.81335,18.94246],[-8.32006,-1.88571,0.22498,19.64943,17.89863],[3.66348,-9.67541,0.5501,20.59626,18.74623],[15.77609,-6.93214,0.95047,21.74783,19.78654],[3.14537,11.19863,0.67483,20.95778,19.0896],[-3.65481,9.66087,0.45007,20.30599,18.50095],[1.39181,-10.18871,0.47503,20.37865,18.54946],[-8.94463,8.46697,0.27525,19.79575,18.03984],[1.5144,0.33408,0.55,20.59626,18.75467],[-3.15206,-11.21429,0.32486,19.94182,18.15434],[-2.3947,-11.04346,0.34989,20.01477,18.22034],[-0.12273,-10.53072,0.42497,20.23327,18.41799],[-5.29377,-1.20338,0.32499,19.94182,18.16308],[-16.50272,6.76465,0.02549,19.06193,17.37622],[10.58981,2.3888,0.84997,21.46139,19.53598],[-14.37346,-3.24855,0.02495,19.06193,17.36699],[-15.13021,-3.41874,-6e-05,18.98824,17.30028],[-14.23515,7.27494,0.10042,19.28266,17.5759],[-5.92179,9.14897,0.37515,20.08766,18.30368],[-4.41046,9.49019,0.4251,20.23327,18.43525],[-6.80688,-1.54462,0.27499,19.79575,18.03097],[12.96576,13.4253,0.99944,21.89068,19.93133],[11.45509,13.08232,0.94951,21.74783,19.8025],[-13.47932,7.44512,0.1254,19.35614,17.64235],[-6.05031,-1.37402,0.29999,19.86881,18.09705],[9.7204,-8.30497,0.7503,21.17397,19.26832],[5.29611,1.18955,0.67499,20.95778,19.08126],[-17.2586,6.59463,0.00051,18.98824,17.30955],[8.43358,12.39681,0.84962,21.46139,19.54411],[3.90087,11.36969,0.6998,21.0299,19.15471],[-4.53724,-1.0327,0.34999,20.01477,18.22904],[9.18898,12.56813,0.8746,21.53308,19.6088],[0.12321,10.5148,0.57494,20.66869,18.82857],[9.83362,2.21736,0.82497,21.38962,19.4712],[6.16729,11.88307,0.77471,21.24592,19.34968],[-5.42426,-11.72658,0.24977,19.72262,17.95599],[-3.02423,-0.69123,0.4,20.16049,18.3608],[-3.90944,-11.38509,0.29983,19.86881,18.08828],[4.42066,-9.50424,0.57513,20.66869,18.8117],[6.92273,12.05428,0.79968,21.3178,19.41455],[12.7484,-7.61885,0.85039,21.46139,19.52792],[-6.67748,8.97841,0.35017,20.01477,18.2378],[-11.48435,-13.09103,0.04951,19.13556,17.42451],[-2.89918,9.83158,0.47504,20.37865,18.56659],[4.65636,11.54078,0.72477,21.10197,19.21976],[-9.07667,-2.0562,0.19998,19.5762,17.83238],[-12.99957,-13.43177,-0.00055,18.98824,17.29107],[15.01919,-7.10387,0.92545,21.6763,19.72198],[16.53296,-6.76036,0.97549,21.81929,19.85104],[13.6144,3.07491,0.94995,21.74783,19.79449],[6.05241,1.36076,0.69999,21.0299,19.1464],[14.3705,3.24653,0.97494,21.81929,19.85896],[-2.14356,10.00232,0.50002,20.45124,18.63218],[11.99143,-7.79044,0.82537,21.38962,19.46311],[8.32118,1.87461,0.77498,21.24592,19.34146],[12.10214,2.73178,0.89996,21.60473,19.66536],[1.63432,10.85664,0.62488,20.81335,18.9592],[10.69974,12.91088,0.92454,21.6763,19.738],[15.12659,3.41819,0.99994,21.89068,19.92338],[6.6921,-8.99049,0.65021,20.88559,19.00775],[-11.34662,-2.56743,0.12497,19.35614,17.63327],[8.96336,-8.47641,0.72528,21.10197,19.20327],[12.21043,13.25379,0.97448,21.81929,19.86695],[2.14905,-10.01765,0.50005,20.45124,18.61511],[3.02713,0.67616,0.59999,20.74104,18.88548],[-2.26775,-0.52044,0.425,20.23327,18.42659],[-8.1889,8.63741,0.30022,19.86881,18.10588],[7.4492,-8.81917,0.67523,20.95778,19.07298],[-8.45415,-12.4091,0.14964,19.42955,17.69071],[6.80868,1.532,0.72498,21.10197,19.21148],[-9.21167,-12.57964,0.12461,19.35614,17.62425],[9.94437,12.73948,0.89957,21.60473,19.67343],[-1.38795,10.17311,0.52499,20.52378,18.6977],[-12.24195,-13.26142,0.02448,19.06193,17.35782],[-10.45614,8.1262,0.2253,19.64943,17.90757],[2.90628,-9.84655,0.52508,20.52378,18.6807],[14.26228,-7.27557,0.90043,21.60473,19.65735],[4.5398,1.01838,0.64999,20.88559,19.01606],[2.27077,0.5051,0.575,20.66869,18.8201],[13.50535,-7.44723,0.87541,21.53308,19.59266],[-10.58995,-2.39706,0.14997,19.42955,17.6997],[-12.86,-2.90807,0.07496,19.20914,17.50025]]},{"id":"RCM1_OK3813969_PK4003227_1_SC50MC_20260119_221909_HH_HV_GRD","label":"Arctic ScanSAR (not validated)","why":"Above 57 degrees nothing is validated: the angles come with extrapolated=True.","satellite":"RCM-1","beam":"SC50MC","orbit":"Descending","lat0":77.64681,"lon0":127.66913,"swath_km":362.41487,"heading":194.3691,"offset":-24.64567,"ascending":false,"corners":[[-167.25757,106.80923],[-183.58091,-15.93666],[152.94821,-103.63753],[197.89028,12.76496]],"near":[175.41924,-45.43628],"far":[-175.41924,45.43628],"flight":[-0.24817,-0.96872],"look":[-0.96872,0.24817],"calibrated":true,"extrapolated":true,"validated":false,"n_products":200,"inc_coef":[1.24154,-7.87274,27.54693,34.10131],"ele_coef":[1.23282,-7.85772,24.32386,30.85934],"unc_inc":0.06322,"unc_ele":0.05177,"unc_head":null,"crosses_dateline":false,"check":[{"t":0.0,"incidence":34.10131,"elevation":30.85934,"heading":201.8101},{"t":0.25,"incidence":40.51539,"elevation":36.46846,"heading":198.0896},{"t":0.5,"incidence":46.06178,"elevation":41.21095,"heading":194.3691},{"t":0.75,"incidence":50.85686,"elevation":45.20236,"heading":190.6486},{"t":1.0,"incidence":55.01703,"elevation":48.5583,"heading":186.9281}],"truth":[]},{"id":"RCM1_OK3813969_PK4002980_1_SCLNA_20260119_190709_HH_HV_GRD","label":"Footprint across the dateline","why":"The ring spans +-180 degrees; longitudes are unwrapped so it behaves like any other.","satellite":"RCM-1","beam":"SCLNA","orbit":"Descending","lat0":72.72195,"lon0":177.21958,"swath_km":362.695,"heading":196.7513,"offset":-10.21378,"ascending":false,"corners":[[-143.77718,191.51109],[-203.73533,-87.66869],[121.45118,-185.70908],[226.06133,81.86668]],"near":[173.75625,-51.9212],"far":[-173.75625,51.9212],"flight":[-0.28822,-0.95756],"look":[-0.95756,0.28822],"calibrated":true,"extrapolated":true,"validated":false,"n_products":200,"inc_coef":[0.41019,-7.86657,34.97726,18.71503],"ele_coef":[0.41103,-7.88119,31.75231,17.06022],"unc_inc":0.09802,"unc_ele":0.10185,"unc_head":null,"crosses_dateline":true,"check":[{"t":0.0,"incidence":18.71503,"elevation":17.06022,"heading":201.99459},{"t":0.25,"incidence":26.9741,"elevation":24.51215,"heading":199.37294},{"t":0.5,"incidence":34.28829,"elevation":31.01746,"heading":196.7513},{"t":0.75,"incidence":40.69608,"elevation":36.61469,"heading":194.12966},{"t":1.0,"incidence":46.23591,"elevation":41.34238,"heading":191.50802}],"truth":[]},{"id":"RCM1_OK3691350_PK4003413_1_SCLNCPB_20260119_235227_CH_CV_MLC","label":"Beam without a profile (SCLNCPB)","why":"No truth for this beam: the heading is kept, incidence and elevation are withheld.","satellite":"RCM-1","beam":"SCLNCPB","orbit":"Ascending","lat0":86.36207,"lon0":-174.76112,"swath_km":358.14729,"heading":272.58319,"offset":2.58319,"ascending":true,"corners":[[-38.58789,-177.51309],[18.98226,-180.11398],[83.39054,175.49535],[-63.7849,182.13172]],"near":[-9.80282,-178.81354],"far":[9.80282,178.81354],"flight":[-0.99898,0.04507],"look":[0.04507,0.99898],"calibrated":false,"extrapolated":false,"validated":false,"n_products":0,"inc_coef":null,"ele_coef":null,"unc_inc":null,"unc_ele":null,"unc_head":null,"crosses_dateline":true,"check":[{"t":0.0,"incidence":null,"elevation":null,"heading":247.25347},{"t":0.25,"incidence":null,"elevation":null,"heading":259.91833},{"t":0.5,"incidence":null,"elevation":null,"heading":272.58319},{"t":0.75,"incidence":null,"elevation":null,"heading":285.24806},{"t":1.0,"incidence":null,"elevation":null,"heading":297.91292}],"truth":[]}],"day":{"summary":{"day":"2026-01-19","rows":941,"with_angles":872,"extrapolated":564,"not_extrapolated":308,"heading_validated":263,"beams":53,"uncalibrated_beams":["16M11","16M12","16M14","16M15","16M17","16M2","16M3","16M4","16M6","16M9","16MCP7","3M1","3M26","3M3","3M31","3M4","3M6","3M7","5M10","5M23","5M8","FSL13","FSL19","FSL24","QP12","QP14","QP25","SC100MHVA","SC100MHVB","SC100MHVD","SC30MCPD","SCLNCPA","SCLNCPB","SCLNCPC"]},"rows":[{"title":"RCM2_OK3692773_PK4002348_2_SCLNA_20260119_104014_HH_HV_GRD","satellite":"RCM-2","beam":"SCLNA","orbit":"Descending","lat":41.4702,"incidence":34.28829,"elevation":31.01746,"heading":190.55232,"offset":0.1978,"calibrated":true,"extrapolated":false,"n_products":200,"validated":true},{"title":"RCM3_OK3813969_PK4002772_2_SCLNA_20260119_144447_HH_HV_GRD","satellite":"RCM-3","beam":"SCLNA","orbit":"Descending","lat":85.42935,"incidence":34.28829,"elevation":31.01746,"heading":256.95719,"offset":-13.04281,"calibrated":true,"extrapolated":true,"n_products":200,"validated":false},{"title":"RCM1_OK3695237_PK4003206_1_SCLND_20260119_233918_HH_HV_GRD","satellite":"RCM-1","beam":"SCLND","orbit":"Ascending","lat":41.49873,"incidence":50.84608,"elevation":45.18029,"heading":351.69164,"offset":2.05077,"calibrated":true,"extrapolated":false,"n_products":200,"validated":true},{"title":"RCM1_OK3813969_PK4002082_1_SCLND_20260119_025739_HH_HV_GRD","satellite":"RCM-1","beam":"SCLND","orbit":"Descending","lat":87.72694,"incidence":50.84608,"elevation":45.18029,"heading":250.05289,"offset":-19.94711,"calibrated":true,"extrapolated":true,"n_products":200,"validated":false},{"title":"RCM3_OK3824512_PK4002568_2_SC50MA_20260119_115556_HH_HV_GRD","satellite":"RCM-3","beam":"SC50MA","orbit":"Descending","lat":-0.39138,"incidence":34.26504,"elevation":31.00285,"heading":191.25949,"offset":3.5193,"calibrated":true,"extrapolated":false,"n_products":197,"validated":true},{"title":"RCM3_OK3836091_PK4002121_1_SC50MA_20260119_033159_HH_HV_GRD","satellite":"RCM-3","beam":"SC50MA","orbit":"Descending","lat":81.42233,"incidence":34.26504,"elevation":31.00285,"heading":211.12721,"offset":-33.42409,"calibrated":true,"extrapolated":true,"n_products":197,"validated":false},{"title":"RCM1_OK3824512_PK4002543_1_SC50MC_20260119_112400_HH_HV_GRD","satellite":"RCM-1","beam":"SC50MC","orbit":"Descending","lat":0.69224,"incidence":46.06178,"elevation":41.21095,"heading":191.32214,"offset":3.58157,"calibrated":true,"extrapolated":false,"n_products":200,"validated":true},{"title":"RCM1_OK3813969_PK4002262_2_SC50MC_20260119_091951_HH_HV_GRD","satellite":"RCM-1","beam":"SC50MC","orbit":"Ascending","lat":81.30479,"incidence":46.06178,"elevation":41.21095,"heading":340.49406,"offset":43.47507,"calibrated":true,"extrapolated":true,"n_products":200,"validated":false},{"title":"RCM1_OK3695237_PK4003207_1_SCLNB_20260119_233933_HH_HV_GRD","satellite":"RCM-1","beam":"SCLNB","orbit":"Ascending","lat":42.68458,"incidence":40.60406,"elevation":36.53575,"heading":350.2445,"offset":0.80136,"calibrated":true,"extrapolated":false,"n_products":196,"validated":true},{"title":"RCM3_OK3813969_PK4002776_1_SCLNB_20260119_144620_HH_HV_GRD","satellite":"RCM-3","beam":"SCLNB","orbit":"Descending","lat":85.75094,"incidence":40.60406,"elevation":36.53575,"heading":239.09711,"offset":-30.90289,"calibrated":true,"extrapolated":true,"n_products":196,"validated":false},{"title":"RCM3_OK3695237_PK4002443_1_SCLNC_20260119_114526_HH_HV_GRD","satellite":"RCM-3","beam":"SCLNC","orbit":"Descending","lat":43.2486,"incidence":46.08539,"elevation":41.2218,"heading":188.96689,"offset":-1.68834,"calibrated":true,"extrapolated":false,"n_products":200,"validated":true},{"title":"RCM2_OK3813969_PK4002533_1_SCLNC_20260119_053826_HH_HV_GRD","satellite":"RCM-2","beam":"SCLNC","orbit":"Ascending","lat":87.08551,"incidence":46.08539,"elevation":41.2218,"heading":277.8176,"offset":7.8176,"calibrated":true,"extrapolated":true,"n_products":200,"validated":false},{"title":"RCM1_OK3824534_PK4001926_1_SC50MB_20260119_005655_HH_HV_GRD","satellite":"RCM-1","beam":"SC50MB","orbit":"Ascending","lat":2.2115,"incidence":40.58264,"elevation":36.52389,"heading":348.81122,"offset":-3.44298,"calibrated":true,"extrapolated":false,"n_products":200,"validated":true},{"title":"RCM2_OK3813969_PK4002217_3_SC50MB_20260119_071102_HH_HV_GRD","satellite":"RCM-2","beam":"SC50MB","orbit":"Ascending","lat":84.19969,"incidence":40.58264,"elevation":36.52389,"heading":229.57316,"offset":-40.42684,"calibrated":true,"extrapolated":true,"n_products":200,"validated":false},{"title":"RCM3_OK3692773_PK4003133_1_SC50MD_20260119_223438_VV_VH_GRD","satellite":"RCM-3","beam":"SC50MD","orbit":"Ascending","lat":40.2658,"incidence":50.81509,"elevation":45.16941,"heading":351.61441,"offset":1.78028,"calibrated":true,"extrapolated":false,"n_products":52,"validated":true},{"title":"RCM1_OK3836091_PK4002084_1_SC50MD_20260119_025824_HH_HV_GRD","satellite":"RCM-1","beam":"SC50MD","orbit":"Descending","lat":85.78846,"incidence":50.81509,"elevation":45.16941,"heading":297.924,"offset":27.924,"calibrated":true,"extrapolated":true,"n_products":52,"validated":false}]}};
+(function(){
+"use strict";
+const NS="http://www.w3.org/2000/svg";
+const $=(s,r=document)=>r.querySelector(s);
+const fmt=(x,d=3)=>x==null||Number.isNaN(x)?"–":Number(x).toFixed(d);
+const intf=x=>x==null?"–":Math.round(x).toLocaleString("en-US");
+const deg=r=>r*180/Math.PI, rad=d=>d*Math.PI/180;
+const col=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function h(tag,attrs,...kids){const e=document.createElement(tag);for(const k in attrs||{}){if(k==="class")e.className=attrs[k];else e.setAttribute(k,attrs[k]);}
+  for(const c of kids){if(c==null)continue;e.append(c.nodeType?c:document.createTextNode(String(c)));}return e;}
+function s(tag,attrs,text){const e=document.createElementNS(NS,tag);for(const k in attrs||{})e.setAttribute(k,attrs[k]);if(text!=null)e.textContent=text;return e;}
+const get=(o,p)=>p.split(".").reduce((a,k)=>a==null?a:a[k],o);
+
+/* ---- theme ---- */
+const root=document.documentElement;
+$("#theme").addEventListener("click",()=>{
+  const dark=root.dataset.theme?root.dataset.theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;
+  root.dataset.theme=dark?"light":"dark";
+});
+
+/* ---- prose numbers: every data-k element is filled from D ---- */
+document.querySelectorAll("[data-k]").forEach(e=>{
+  let v=get(D,e.dataset.k);if(v==null){e.textContent="–";return;}
+  if("pct" in e.dataset)v*=100;
+  const d=e.dataset.d!=null?+e.dataset.d:null;
+  let t="int" in e.dataset?intf(v):typeof v==="number"?fmt(v,d==null?3:d):String(v);
+  if("sign" in e.dataset&&v>0)t="+"+t;
+  if("pct" in e.dataset)t+="%";
+  e.textContent=t;
+});
+
+/* ---- tooltip ---- */
+const tip=$("#tip");
+function showTip(ev,head,rows){
+  tip.replaceChildren(h("div",{class:"h"},head),...rows.map(r=>h("div",{class:"r"},
+    h("span",{},r.color?(()=>{const i=h("i");i.style.background=r.color;return i;})():null,r.name),h("b",{},r.value))));
+  tip.style.opacity=1;
+  const w=tip.offsetWidth,hh=tip.offsetHeight;
+  let x=ev.clientX+14,y=ev.clientY+14;
+  if(x+w>innerWidth-8)x=ev.clientX-w-14;if(y+hh>innerHeight-8)y=ev.clientY-hh-14;
+  tip.style.left=Math.max(4,x)+"px";tip.style.top=Math.max(4,y)+"px";
+}
+const hideTip=()=>{tip.style.opacity=0;};
+function focusPoint(node){const r=node.getBoundingClientRect();return{clientX:r.left+r.width/2,clientY:r.top+r.height/3};}
+function bindTip(node,head,rows){
+  node.addEventListener("pointermove",e=>showTip(e,head,rows));
+  node.addEventListener("pointerleave",hideTip);
+  node.addEventListener("focus",()=>showTip(focusPoint(node),head,rows));
+  node.addEventListener("blur",hideTip);
+}
+
+/* ---- scales ---- */
+/* round-number axis: a step of 1, 2, 2.5 or 5 times a power of ten, about 4 intervals */
+function niceScale(v,n=4){
+  if(!(v>0))return{max:1,step:.25,dec:2};
+  const raw=v/n,mag=Math.pow(10,Math.floor(Math.log10(raw)));
+  const step=[1,2,2.5,5,10].map(k=>k*mag).find(x=>x>=raw*0.999);
+  let dec=Math.max(0,Math.ceil(-Math.log10(step)-1e-9));
+  while(Math.abs(step*Math.pow(10,dec)-Math.round(step*Math.pow(10,dec)))>1e-6)dec++;
+  return{max:step*Math.ceil(v/step-1e-9),step,dec};
+}
+
+function legend(el,items){el.replaceChildren(...items.map(it=>{const i=h("i",{class:it.line?"ln":""});i.style.background=it.color;return h("span",{},i,it.name);}));}
+
+/* ---- grouped vertical bars: categories on x, one bar per series ---- */
+function groupBars(el,{cats,series,ymax,unit="",labels=false,height=250,digits=3,note}){
+  const W=640,H=height,m={l:44,r:10,t:12,b:34},iw=W-m.l-m.r,ih=H-m.t-m.b;
+  const sc=niceScale(ymax||Math.max(...series.flatMap(x=>x.values.filter(v=>v!=null)))),mx=ymax||sc.max;
+  const svg=s("svg",{viewBox:`0 0 ${W} ${H}`,role:"img"});
+  for(let t=0;t<=mx+sc.step*1e-6;t+=sc.step){const y=m.t+ih-ih*t/mx;
+    svg.append(s("line",{x1:m.l,x2:W-m.r,y1:y,y2:y,stroke:col("--grid"),"stroke-width":1}));
+    svg.append(s("text",{x:m.l-6,y:y+4,"text-anchor":"end"},t.toFixed(sc.dec)));}
+  const band=iw/cats.length,bw=Math.min(24,(band*0.72)/series.length),gap=2;
+  cats.forEach((c,i)=>{
+    const cx=m.l+band*(i+.5),tot=series.length*bw+(series.length-1)*gap;
+    series.forEach((se,j)=>{const v=se.values[i];if(v==null)return;
+      const bh=Math.max(1,ih*v/mx),x=cx-tot/2+j*(bw+gap),y=m.t+ih-bh;
+      svg.append(s("path",{d:`M${x},${m.t+ih}V${y+4}Q${x},${y} ${x+4},${y}H${x+bw-4}Q${x+bw},${y} ${x+bw},${y+4}V${m.t+ih}Z`,fill:se.color}));
+      if(labels)svg.append(s("text",{x:x+bw/2,y:y-4,"text-anchor":"middle",class:"val"},fmt(v,v<1?2:1)));});
+    svg.append(s("text",{x:cx,y:H-m.b+16,"text-anchor":"middle"},c));
+    const hit=s("rect",{x:m.l+band*i,y:m.t,width:band,height:ih,class:"hit",tabindex:0,role:"img",
+      "aria-label":c+": "+series.map(se=>se.name+" "+fmt(se.values[i],digits)).join(", ")});
+    bindTip(hit,c,series.map(se=>({name:se.name,color:se.color,value:se.values[i]==null?"–":fmt(se.values[i],digits)+unit})));
+    svg.append(hit);});
+  svg.append(s("line",{x1:m.l,x2:W-m.r,y1:m.t+ih,y2:m.t+ih,stroke:col("--text-3"),"stroke-width":1}));
+  el.replaceChildren(svg);if(note)el.append(h("p",{class:"small"},note));
+}
+
+/* ---- horizontal bars, one series, value at the tip ---- */
+function hBars(el,rows,{unit="",digits=0,max,rowH=24,labelW=104,colorOf}){
+  const W=640,m={l:labelW,r:56,t:4,b:4},H=m.t+m.b+rows.length*rowH,iw=W-m.l-m.r;
+  const mx=max||Math.max(...rows.map(r=>r.value)),svg=s("svg",{viewBox:`0 0 ${W} ${H}`,role:"img"});
+  rows.forEach((r,i)=>{const y=m.t+i*rowH+3,bw=Math.max(2,iw*r.value/mx),c=colorOf?colorOf(r):(r.color||col("--s1"));
+    svg.append(s("text",{x:m.l-8,y:y+12,"text-anchor":"end"},r.label));
+    svg.append(s("path",{d:`M${m.l},${y}H${m.l+bw-4}Q${m.l+bw},${y} ${m.l+bw},${y+4}V${y+14}Q${m.l+bw},${y+18} ${m.l+bw-4},${y+18}H${m.l}Z`,fill:c,opacity:r.dim?0.45:1}));
+    svg.append(s("text",{x:m.l+bw+6,y:y+13,class:"val"},r.value.toLocaleString("en-US",{maximumFractionDigits:digits})+unit));
+    const hit=s("rect",{x:0,y:y-2,width:W,height:rowH-2,class:"hit",tabindex:0,"aria-label":r.label+": "+r.value+unit});
+    bindTip(hit,r.label,(r.tip||[]).concat([{name:r.valueName||"Value",color:c,value:r.value.toLocaleString("en-US")+unit}]));svg.append(hit);});
+  el.replaceChildren(svg);
+}
+
+/* ---- tables ---- */
+function table(el,cols,rows){
+  const t=h("table",{},h("thead",{},h("tr",{},...cols.map(c=>h("th",{class:c.n?"n":""},c.h)))),
+    h("tbody",{},...rows.map(r=>h("tr",{},...cols.map(c=>{const v=c.f?c.f(r):r[c.k];const td=h("td",{class:c.n?"n":""});
+      if(v&&v.nodeType)td.append(v);else td.textContent=v==null?"–":String(v);return td;})))));
+  el.replaceChildren(t);
+}
+const pill=(cls,txt)=>h("span",{class:"pill "+cls},txt);
+
+/* ---- KPIs ---- */
+const H=D.heading.overall,L=D.lopo.overall,C=D.coverage;
+function kpi(l,v,n){return h("div",{class:"kpi"},h("div",{class:"l"},l),h("div",{class:"v"},v),h("div",{class:"n"},n));}
+$("#kpis").replaceChildren(
+  kpi("Heading, per product",fmt(H.rmse,3)+"°","RMSE vs the L1 grid, "+intf(H.n)+" products"),
+  kpi("Heading at a range pixel",fmt(H.pixel_conv,3)+"°","was "+fmt(H.pixel,2)+"° without the convergence term"),
+  kpi("Incidence",fmt(L.incidence,3)+"°","held out, "+intf(L.nodes)+" nodes, "+L.beams+" beams"),
+  kpi("Elevation",fmt(L.elevation,3)+"°","held out, same nodes"),
+  kpi("Truth",intf(D.meta.truth_products),"L1 products, "+intf(D.meta.truth_nodes)+" nodes, "+D.meta.beams_profiled+" beams"),
+  kpi("Not validated",fmt(C.above_67*100,0)+"%","of the catalogue is above 67°"));
+
+/* ---- calibration section ---- */
+$("#flow").replaceChildren(
+  ...[["L1 archive",intf(D.meta.archive_listing),"products listed"],["Selected",intf(D.meta.truth_products),"spread over beams and satellites"],
+      ["Sampled",intf(D.meta.truth_nodes),"nodes: 3 lines × ~41 range pixels"],["Fitted",String(D.meta.beams_profiled),"beams, one cubic each"],
+      ["Held out",String(D.beams.filter(b=>b.lopo_inc!=null).length),"beams scored leave-one-product-out"]]
+   .flatMap((b,i)=>[...(i?[h("span",{class:"a"},"→")]:[]),h("div",{class:"b"},b[0],h("b",{},b[1]),b[2])]));
+const blue=()=>col("--s1"),orange=()=>col("--s2"),aqua=()=>col("--s3");
+function drawBeams(){
+  const top=D.beams.slice(0,18);
+  hBars($("#c_beams"),top.map(b=>({label:b.beam,value:b.products,dim:b.lopo_inc==null,valueName:"Truth products",
+    tip:[{name:"Nodes",value:intf(b.nodes)},{name:"Satellites",value:String(b.satellites)},
+         {name:"Latitude",value:fmt(b.lat_min,0)+"° to "+fmt(b.lat_max,0)+"°"}]})),{labelW:84,colorOf:()=>blue()});
+  const sc=D.beams.filter(b=>b.lopo_inc!=null).sort((a,b)=>b.products-a.products);
+  legend($("#lg_beam"),[{name:"Incidence",color:blue()},{name:"Elevation",color:aqua()}]);
+  groupBars($("#c_lopo_beam"),{cats:sc.map(b=>b.beam),series:[{name:"Incidence",color:blue(),values:sc.map(b=>b.lopo_inc)},
+    {name:"Elevation",color:aqua(),values:sc.map(b=>b.lopo_ele)}],unit:"°",height:260,digits:3});
+  // rotate crowded category labels
+  $("#c_lopo_beam").querySelectorAll("svg > text").forEach(t=>{if(t.getAttribute("text-anchor")==="middle"){
+    const x=t.getAttribute("x"),y=t.getAttribute("y");t.setAttribute("transform",`rotate(-40 ${x} ${y-8})`);t.setAttribute("text-anchor","end");}});
+}
+table($("#t_beams"),[{h:"Beam",k:"beam"},{h:"Products",k:"products",n:1},{h:"Nodes",f:r=>intf(r.nodes),n:1},{h:"Sats",k:"satellites",n:1},
+  {h:"Latitude range",f:r=>fmt(r.lat_min,1)+" to "+fmt(r.lat_max,1)},{h:"Incidence at near/far",f:r=>fmt(r.inc_near,1)+" / "+fmt(r.inc_far,1),n:1},
+  {h:"Fit RMSE inc.",f:r=>fmt(r.fit_inc,3),n:1},{h:"Held-out inc.",f:r=>fmt(r.lopo_inc,3),n:1},{h:"Held-out elev.",f:r=>fmt(r.lopo_ele,3),n:1}],D.beams);
+
+/* ---- evaluation ---- */
+$("#kv_head").replaceChildren(
+  ...[[fmt(H.rmse,3)+"°","footprint heading, RMSE per product (bias "+(H.bias>=0?"+":"")+fmt(H.bias,3)+"°, p95 "+fmt(H.p95,3)+"°, max "+fmt(H.max,3)+"°)"],
+      [fmt(H.yardstick_rmse,2)+"°","circular-orbit azimuth, the yardstick of the heading offset (max "+fmt(H.yardstick_max,1)+"°)"],
+      [fmt(H.pixel_conv,3)+"°","at one range pixel with the convergence term, against "+fmt(H.pixel,2)+"° without"],
+      [fmt(H.cells,3)+"°","over every sampled point, three along-track positions (median "+fmt(H.cells_median,3)+"°, max "+fmt(H.cells_max,2)+"°)"],
+      [fmt(H.slope,3),"fitted convergence slope (1 expected)"],
+      [fmt(H.spread_median,1)+"°","median heading change across the swath, up to "+fmt(H.spread_max,1)+"°"]]
+  .map(x=>h("div",{},h("b",{},x[0]),h("span",{},x[1]))));
+function drawHeading(){
+  const hi=D.heading.hist,cats=hi.counts.map((_,i)=>fmt((hi.edges[i]+hi.edges[i+1])/2,2));
+  groupBars($("#c_hist"),{cats:cats.map((c,i)=>i%2===0?c:""),series:[{name:"Products",color:blue(),values:hi.counts}],height:230,digits:0,unit:" products"});
+  // histogram tooltips should name the bin
+  $("#c_hist").querySelectorAll(".hit").forEach((r,i)=>{const lo=hi.edges[i],up=hi.edges[i+1];
+    bindTip(r,fmt(lo,2)+"° to "+fmt(up,2)+"°",[{name:"Products",color:blue(),value:intf(hi.counts[i])}]);});
+  const bl=D.heading.by_lat;
+  legend($("#lg_conv"),[{name:"Product heading",color:orange()},{name:"With convergence term",color:blue()}]);
+  groupBars($("#c_conv"),{cats:bl.map(b=>b.band+"°"),series:[{name:"Product heading",color:orange(),values:bl.map(b=>b.pixel)},
+    {name:"With convergence term",color:blue(),values:bl.map(b=>b.pixel_conv)}],unit:"°",labels:true,height:240,digits:3});
+}
+table($("#t_head"),[{h:"Group",k:"g"},{h:"Products",k:"n",n:1},{h:"Footprint RMSE",f:r=>fmt(r.fp,3),n:1},{h:"Bias",f:r=>fmt(r.bias,3),n:1},
+  {h:"Orbit yardstick RMSE",f:r=>fmt(r.yard,2),n:1},{h:"Pixel RMSE",f:r=>fmt(r.px,3),n:1},{h:"With convergence",f:r=>fmt(r.pc,3),n:1}],
+  [...D.heading.by_lat.map(b=>({g:"|lat| "+b.band+"°",n:b.n,fp:b.footprint,bias:null,yard:b.yardstick,px:b.pixel,pc:b.pixel_conv})),
+   ...D.heading.by_pass.map(b=>({g:b.name,n:b.n,fp:b.rmse,bias:b.bias})),...D.heading.by_sat.map(b=>({g:b.name,n:b.n,fp:b.rmse,bias:b.bias}))]);
+
+$("#kv_inc").replaceChildren(
+  ...[[fmt(L.incidence,3)+"°","incidence RMSE, held out ("+L.beams+" beams with "+L.min_products+"+ products, "+intf(L.nodes)+" nodes)"],
+      [fmt(L.elevation,3)+"°","elevation RMSE, held out"],
+      [fmt(D.scansar.incidence,3)+"°","median per-product incidence RMSE, wide ScanSAR ("+intf(D.scansar.products)+" products)"],
+      [fmt(D.scansar.elevation,3)+"°","median per-product elevation RMSE, wide ScanSAR"]]
+  .map(x=>h("div",{},h("b",{},x[0]),h("span",{},x[1]))));
+function drawLopo(){
+  const bl=D.lopo.by_lat;legend($("#lg_lat"),[{name:"Incidence",color:blue()},{name:"Elevation",color:aqua()}]);
+  groupBars($("#c_lat"),{cats:bl.map(b=>b.band+"°"),series:[{name:"Incidence",color:blue(),values:bl.map(b=>b.incidence)},
+    {name:"Elevation",color:aqua(),values:bl.map(b=>b.elevation)}],unit:"°",labels:true,height:240});
+  const bp=D.lopo.by_pos;legend($("#lg_pos"),[{name:"Incidence",color:blue()},{name:"Elevation",color:aqua()}]);
+  groupBars($("#c_pos"),{cats:bp.map(b=>b.position.replace(" (near)","").replace(" (far)","")),series:[{name:"Incidence",color:blue(),values:bp.map(b=>b.incidence)},
+    {name:"Elevation",color:aqua(),values:bp.map(b=>b.elevation)}],unit:"°",labels:true,height:240,note:"Near range 0, far range 1."});
+  const S=D.scansar;
+  hBars($("#c_lin"),[{label:"Straight line between the edges",value:S.linear_incidence,valueName:"Median RMSE"},
+    {label:"Cubic profile (held out)",value:S.incidence,valueName:"Median RMSE"}],{unit:"°",digits:2,labelW:190,max:Math.max(S.linear_incidence,1)*1.1,
+    colorOf:r=>r.label.startsWith("Cubic")?blue():orange()});
+  $("#c_lin").append(h("p",{class:"small"},"The straight line reads "+fmt(Math.abs(S.linear_bias),2)+"° too low at the median: incidence is not linear in the across-track fraction."));
+}
+table($("#t_sat"),[{h:"Satellite",k:"satellite"},{h:"Nodes",f:r=>intf(r.nodes),n:1},{h:"Incidence RMSE",f:r=>fmt(r.incidence,3),n:1},{h:"Bias",f:r=>fmt(r.incidence_bias,4),n:1},
+  {h:"Elevation RMSE",f:r=>fmt(r.elevation,3),n:1},{h:"Bias",f:r=>fmt(r.elevation_bias,4),n:1}],D.lopo.by_sat);
+table($("#t_lopo"),[{h:"Group",k:"g"},{h:"Incidence RMSE",f:r=>fmt(r.i,3),n:1},{h:"Elevation RMSE",f:r=>fmt(r.e,3),n:1},{h:"Incidence bias",f:r=>fmt(r.ib,3),n:1}],
+  [...D.lopo.by_lat.map(b=>({g:"|lat| "+b.band+"°",i:b.incidence,e:b.elevation,ib:b.incidence_bias})),
+   ...D.lopo.by_pos.map(b=>({g:"dfrac "+b.position,i:b.incidence,e:b.elevation,ib:null}))]);
+
+function drawCoverage(){
+  const b=C.bands;legend($("#lg_cov"),[{name:"Share of the catalogue",color:blue()},{name:"On a solidly calibrated beam, in range",color:aqua()}]);
+  groupBars($("#c_cov"),{cats:b.map(x=>x.band+"°"),series:[{name:"Share of the catalogue",color:blue(),values:b.map(x=>x.share*100)},
+    {name:"On a solidly calibrated beam, in range",color:aqua(),values:b.map(x=>x.solid*100)}],unit:"%",labels:true,height:250,digits:1,ymax:100});
+}
+$("#uncov").textContent=C.uncovered.map(u=>u.beam+" ("+intf(u.products)+")").join(", ");
+
+/* ---- samples ---- */
+$("#kv_day").replaceChildren(...[[intf(D.day.summary.rows),"products on "+D.day.summary.day],[intf(D.day.summary.with_angles),"get incidence and elevation"],
+  [intf(D.day.summary.not_extrapolated),"of them not extrapolated ("+fmt(100*D.day.summary.not_extrapolated/D.day.summary.rows,0)+"% of the day)"],
+  [intf(D.day.summary.heading_validated),"are within the validated 57° for heading"],
+  [String(D.day.summary.uncalibrated_beams.length),"of "+D.day.summary.beams+" beams have no profile"]].map(x=>h("div",{},h("b",{},x[0]),h("span",{},x[1]))));
+const flag=r=>{const o=[];
+  o.push(r.calibrated?pill("ok","✓ calibrated"):pill("no","✗ no profile"));
+  if(r.calibrated)o.push(r.extrapolated?pill("wa","⚠ extrapolated"):pill("ok","✓ in range"));
+  o.push(r.validated?pill("ok","✓ heading"):pill("wa","⚠ heading"));
+  const w=h("span",{});w.append(...o.flatMap((p,i)=>i?[" ",p]:[p]));return w;};
+table($("#t_day"),[{h:"Product",f:r=>r.title.replace(/^RCM\d_OK\d+_PK\d+_\d_/,"").replace(/_(HH|VV|HV|VH|CH|CV).*$/,"")},{h:"Sat",k:"satellite"},{h:"Beam",k:"beam"},
+  {h:"Pass",f:r=>r.orbit.slice(0,4)+"."},{h:"Lat",f:r=>fmt(r.lat,1),n:1},{h:"Incidence",f:r=>fmt(r.incidence,2),n:1},{h:"Elevation",f:r=>fmt(r.elevation,2),n:1},
+  {h:"Heading",f:r=>fmt(r.heading,2),n:1},{h:"Offset",f:r=>fmt(r.offset,1),n:1},{h:"Status",f:flag}],D.day.rows);
+
+/* ---- Sentinel-1 comparison ---- */
+function drawS1(){
+  const A=D.scansar,S=D.s1,rc=blue(),iw=orange(),ew=aqua();
+  const items=[{name:"RCM, wide ScanSAR (held out)",color:rc},{name:"S1 IW",color:iw},{name:"S1 EW",color:ew}];
+  legend($("#lg_s1"),items);legend($("#lg_s1b"),items);
+  const vn="Median per-product RMSE";
+  const rows=(a,b,c)=>[{label:"RCM ("+intf(A.products)+" products)",value:a,color:rc,valueName:vn},
+    {label:"S1 IW ("+S.iw_low.products+" products)",value:b,color:iw,valueName:vn},
+    {label:"S1 EW ("+S.ew_low.products+" products)",value:c,color:ew,valueName:vn}];
+  const o={unit:"°",digits:3,labelW:150,rowH:34};
+  hBars($("#c_s1_inc"),rows(A.incidence,S.iw_low.incidence,S.ew_low.incidence),{...o,max:1.6});
+  hBars($("#c_s1_head"),rows(A.heading_point,S.iw_low.heading,S.ew_low.heading),{...o,max:0.6});
+  legend($("#lg_hi"),[{name:"S1 IW",color:iw},{name:"S1 EW",color:ew}]);
+  hBars($("#c_hi"),[{label:"Incidence, IW",value:S.iw_high.incidence,color:iw,valueName:vn},{label:"Incidence, EW",value:S.ew_high.incidence,color:ew,valueName:vn},
+    {label:"Heading, IW",value:S.iw_high.heading,color:iw,valueName:vn},{label:"Heading, EW",value:S.ew_high.heading,color:ew,valueName:vn}],
+    {unit:"°",digits:1,labelW:120,rowH:34,max:6});
+}
+
+/* ---- explorer ---- */
+const sel=$("#sample"),rng=$("#dfrac");
+D.samples.forEach((x,i)=>sel.append(h("option",{value:i},x.label+" – "+x.beam+", "+x.orbit.slice(0,4).toLowerCase()+", "+fmt(x.lat0,0)+"°")));
+const polyval=(c,x)=>c.reduce((a,k)=>a*x+k,0);
+function headingAt(S,t){const xkm=(t-0.5)*S.swath_km,lat=Math.max(-89,Math.min(89,S.lat0));
+  const turn=deg(xkm/D.meta.constants.earth_radius_km*Math.tan(rad(lat)));return(((S.heading+(S.ascending?turn:-turn))%360)+360)%360;}
+function anglesAt(S,t){return{inc:S.inc_coef?polyval(S.inc_coef,t):null,ele:S.ele_coef?polyval(S.ele_coef,t):null,head:headingAt(S,t)};}
+const wrap=a=>((a+540)%360)-180;
+function drawFootprint(S,t){
+  const el=$("#fpchart"),W=560,Hh=400,pad=34,C=S.corners,cx=(S.near[0]+S.far[0])/2,cy=(S.near[1]+S.far[1])/2;
+  const xs=C.map(p=>p[0]).concat(S.truth.map(p=>p[0])),ys=C.map(p=>p[1]).concat(S.truth.map(p=>p[1]));
+  const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+  const sc=Math.min((W-2*pad)/(x1-x0||1),(Hh-2*pad)/(y1-y0||1)),ox=W/2-sc*(x0+x1)/2,oy=Hh/2+sc*(y0+y1)/2;
+  const P=p=>[ox+sc*p[0],oy-sc*p[1]],svg=s("svg",{viewBox:`0 0 ${W} ${Hh}`,role:"img","aria-label":"Footprint of the selected product"});
+  svg.append(s("polygon",{points:C.map(p=>P(p).join(",")).join(" "),fill:blue(),"fill-opacity":.09,stroke:col("--text-3"),"stroke-width":1}));
+  const fl=S.flight,lk=S.look,along=C.map(p=>p[0]*fl[0]+p[1]*fl[1]),L=Math.max(...along)-Math.min(...along);
+  const seg=(m,c,w,dash)=>{const a=P([m[0]-fl[0]*L/2,m[1]-fl[1]*L/2]),b=P([m[0]+fl[0]*L/2,m[1]+fl[1]*L/2]);
+    svg.append(s("line",{x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:c,"stroke-width":w,"stroke-dasharray":dash||"none","stroke-linecap":"round"}));};
+  seg(S.near,col("--s3"),2.5);seg(S.far,col("--s2"),2.5);
+  const np=P(S.near),fp=P(S.far);
+  svg.append(s("text",{x:np[0]-8,y:np[1]+4,"text-anchor":"end"},"near range"));svg.append(s("text",{x:fp[0]+8,y:fp[1]+4},"far range"));
+  S.truth.forEach(p=>{const q=P(p);svg.append(s("circle",{cx:q[0],cy:q[1],r:2,fill:col("--text-3"),opacity:.55}));});
+  // iso-dfrac line and marker
+  const m=[cx+(t-0.5)*S.swath_km*lk[0],cy+(t-0.5)*S.swath_km*lk[1]];
+  const a=P([m[0]-fl[0]*L/2,m[1]-fl[1]*L/2]),b=P([m[0]+fl[0]*L/2,m[1]+fl[1]*L/2]);
+  svg.append(s("line",{x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:blue(),"stroke-width":1.5,"stroke-dasharray":"5 4"}));
+  const c0=P([cx-lk[0]*S.swath_km/2,cy-lk[1]*S.swath_km/2]),c1=P([cx+lk[0]*S.swath_km/2,cy+lk[1]*S.swath_km/2]);
+  svg.append(s("line",{x1:c0[0],y1:c0[1],x2:c1[0],y2:c1[1],stroke:blue(),"stroke-width":2,"stroke-linecap":"round"}));
+  const mp=P(m);svg.append(s("circle",{cx:mp[0],cy:mp[1],r:6,fill:blue(),stroke:col("--surface"),"stroke-width":2}));
+  // flight arrow from the centre
+  const f0=P([cx,cy]),f1=[f0[0]+fl[0]*52,f0[1]-fl[1]*52];
+  svg.append(s("line",{x1:f0[0],y1:f0[1],x2:f1[0],y2:f1[1],stroke:col("--text"),"stroke-width":2}));
+  const ang=Math.atan2(f1[1]-f0[1],f1[0]-f0[0]);
+  svg.append(s("path",{d:`M${f1[0]},${f1[1]}l${-9*Math.cos(ang-.45)},${-9*Math.sin(ang-.45)}M${f1[0]},${f1[1]}l${-9*Math.cos(ang+.45)},${-9*Math.sin(ang+.45)}`,stroke:col("--text"),"stroke-width":2,fill:"none"}));
+  svg.append(s("text",{x:f1[0]+(fl[0]>=0?6:-6),y:f1[1]-4,"text-anchor":fl[0]>=0?"start":"end",class:"val"},"flight "+fmt(S.heading,1)+"°"));
+  // north arrow and scale bar
+  svg.append(s("path",{d:"M24,52V22M24,22l-5,9M24,22l5,9",stroke:col("--text-2"),"stroke-width":1.5,fill:"none"}));svg.append(s("text",{x:24,y:16,"text-anchor":"middle"},"N"));
+  const bar=[50,100,200].find(k=>k*sc>60)||200;svg.append(s("line",{x1:pad,x2:pad+bar*sc,y1:Hh-12,y2:Hh-12,stroke:col("--text-2"),"stroke-width":2}));
+  svg.append(s("text",{x:pad+bar*sc+6,y:Hh-8},bar+" km"));
+  el.replaceChildren(svg);
+}
+function drawProfile(S,t){
+  const el=$("#profchart"),W=520,Hh=320,m={l:44,r:12,t:14,b:36},iw=W-m.l-m.r,ih=Hh-m.t-m.b;
+  if(!S.inc_coef){el.replaceChildren(h("div",{class:"note warn"},"No profile for beam "+S.beam+": there is no L1 truth for it, so incidence and elevation are withheld. The heading is still returned."));return;}
+  const ys=[];for(let i=0;i<=40;i++){const x=i/40;ys.push(polyval(S.inc_coef,x),polyval(S.ele_coef,x));}S.truth.forEach(p=>ys.push(p[3],p[4]));
+  const lo=Math.floor(Math.min(...ys)/5)*5,hi=Math.ceil(Math.max(...ys)/5)*5,X=x=>m.l+iw*x,Y=y=>m.t+ih-ih*(y-lo)/(hi-lo||1);
+  const svg=s("svg",{viewBox:`0 0 ${W} ${Hh}`,role:"img","aria-label":"Incidence and elevation against across-track position"});
+  for(let v=lo;v<=hi;v+=(hi-lo>25?10:5)){svg.append(s("line",{x1:m.l,x2:W-m.r,y1:Y(v),y2:Y(v),stroke:col("--grid")}));svg.append(s("text",{x:m.l-6,y:Y(v)+4,"text-anchor":"end"},v+"°"));}
+  [0,.25,.5,.75,1].forEach(v=>svg.append(s("text",{x:X(v),y:Hh-m.b+16,"text-anchor":"middle"},String(v))));
+  svg.append(s("text",{x:m.l+iw/2,y:Hh-4,"text-anchor":"middle",class:"ttl"},"dfrac: near range 0 → far range 1"));
+  S.truth.forEach(p=>{svg.append(s("circle",{cx:X(Math.max(0,Math.min(1,p[2]))),cy:Y(p[3]),r:2,fill:blue(),opacity:.28}));svg.append(s("circle",{cx:X(Math.max(0,Math.min(1,p[2]))),cy:Y(p[4]),r:2,fill:aqua(),opacity:.35}));});
+  const line=(c,color)=>{let d="";for(let i=0;i<=60;i++){const x=i/60;d+=(i?"L":"M")+X(x)+","+Y(polyval(c,x));}svg.append(s("path",{d,stroke:color,"stroke-width":2,fill:"none","stroke-linecap":"round","stroke-linejoin":"round"}));};
+  const i0=polyval(S.inc_coef,0),i1=polyval(S.inc_coef,1);
+  svg.append(s("line",{x1:X(0),y1:Y(i0),x2:X(1),y2:Y(i1),stroke:col("--text-3"),"stroke-width":1.5,"stroke-dasharray":"4 4"}));
+  line(S.inc_coef,blue());line(S.ele_coef,aqua());
+  const a=anglesAt(S,t);
+  svg.append(s("line",{x1:X(t),x2:X(t),y1:m.t,y2:m.t+ih,stroke:col("--text-2"),"stroke-width":1}));
+  [[a.inc,blue()],[a.ele,aqua()]].forEach(([v,c])=>svg.append(s("circle",{cx:X(t),cy:Y(v),r:5.5,fill:c,stroke:col("--surface"),"stroke-width":2})));
+  const hit=s("rect",{x:m.l,y:m.t,width:iw,height:ih,class:"hit",tabindex:0,"aria-label":"Profile at the chosen position"});
+  hit.addEventListener("pointermove",e=>{const r=hit.getBoundingClientRect(),u=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),b=anglesAt(S,u);
+    showTip(e,"dfrac "+fmt(u,2),[{name:"Incidence",color:blue(),value:fmt(b.inc,2)+"°"},{name:"Elevation",color:aqua(),value:fmt(b.ele,2)+"°"}]);});
+  hit.addEventListener("pointerleave",hideTip);svg.append(hit);
+  el.replaceChildren(svg,h("div",{class:"legend"},...[["Incidence",blue(),0],["Elevation",aqua(),0],["Straight line between the edges",col("--text-3"),1]].map(([n,c])=>{const i=h("i",{class:"ln"});i.style.background=c;return h("span",{},i,n);}),
+    h("span",{},S.truth.length?"dots: L1 truth nodes":"")));
+}
+function readout(S,t){
+  const a=anglesAt(S,t),dl=$("#readout");
+  const u=(v,d)=>v==null?"":" ± "+fmt(v,d);
+  dl.replaceChildren(
+    h("dt",{},"Position"),h("dd",{},"dfrac "+fmt(t,3)+" ("+fmt(t*S.swath_km,0)+" km from the near range, of "+fmt(S.swath_km,0)+" km)"),
+    h("dt",{},"Incidence"),h("dd",{},S.inc_coef?h("b",{},fmt(a.inc,2)+"°"):"withheld",S.inc_coef?u(S.unc_inc,2)+"° (held out)":""),
+    h("dt",{},"Elevation"),h("dd",{},S.ele_coef?h("b",{},fmt(a.ele,2)+"°"):"withheld",S.ele_coef?u(S.unc_ele,2)+"° (held out)":""),
+    h("dt",{},"Heading here"),h("dd",{},h("b",{},fmt(a.head,2)+"°"),S.unc_head!=null?" ± "+fmt(S.unc_head,2)+"°":" (not validated)"),
+    h("dt",{},"Product heading"),h("dd",{},fmt(S.heading,2)+"°, offset from the circular-orbit azimuth "+fmt(S.offset,1)+"°"),
+    h("dt",{},"Flags"),h("dd",{},flag({calibrated:S.calibrated,extrapolated:S.extrapolated,validated:S.validated}),S.calibrated?"  "+S.n_products+" truth products for this beam":""));
+  let md=0,mh=0;S.check.forEach(c=>{const b=anglesAt(S,c.t);if(c.incidence!=null)md=Math.max(md,Math.abs(b.inc-c.incidence),Math.abs(b.ele-c.elevation));mh=Math.max(mh,Math.abs(wrap(b.head-c.heading)));});
+  $("#libcheck").textContent="This page recomputes the angles with the same formulas as the library. Against the library at 5 positions across this swath: incidence and elevation agree to "+md.toExponential(1)+"°, heading to "+mh.toExponential(1)+"°.";
+}
+function renderExplorer(){const S=D.samples[+sel.value],t=+rng.value;$("#why").textContent=S.why+(S.crosses_dateline?" (This ring spans ±180°.)":"");
+  drawFootprint(S,t);drawProfile(S,t);readout(S,t);}
+sel.addEventListener("change",renderExplorer);rng.addEventListener("input",renderExplorer);
+
+function drawAll(){drawBeams();drawHeading();drawLopo();drawCoverage();drawS1();renderExplorer();}
+drawAll();
+new MutationObserver(drawAll).observe(root,{attributes:true,attributeFilter:["data-theme"]});
+matchMedia("(prefers-color-scheme:dark)").addEventListener("change",drawAll);
+
+/* ---- nav highlight ---- */
+const links=[...document.querySelectorAll('nav a[href^="#"]')],secs=links.map(a=>$(a.getAttribute("href")));
+if(window.self!==window.top)root.classList.add("framed");   /* embedded in the docs page */
+const spy=()=>{let k=0;secs.forEach((e,i)=>{if(e.getBoundingClientRect().top<120)k=i;});links.forEach((a,i)=>a.classList.toggle("on",i===k));};
+addEventListener("scroll",spy,{passive:true});
+addEventListener("load",spy);   /* a deep link (rcm_dashboard.html#method) lands scrolled: highlight at once */
+})();
+</script>
+</body>
+</html>

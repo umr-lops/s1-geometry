@@ -383,6 +383,36 @@ Limits
 * SM is specification-based only.
 
 
+RCM (RADARSAT Constellation Mission)
+------------------------------------
+
+The EODMS catalogue gives a 4-corner footprint, the pass direction and the beam mnemonic, but
+no satellite distance, so the Sentinel-1 orbit-radius inversion does not apply.  The RCM
+method is therefore calibrated per beam from L1 annotation truth:
+
+#. **Geometry from the polygon.**  Longitudes are unwrapped about the footprint (the dateline
+   is not special), and a local kilometre frame is built.  The along-track edge family is the
+   one closest to the circular-orbit azimuth for the pass (inclination 97.74 degrees); the near
+   range line is the one on the right of the flight.  Vertex order is not used (2,087 of the
+   2.58 million catalogue rings are clockwise).  ``dfrac`` is measured perpendicular to the
+   flight, so a skewed footprint does not leak into it.
+#. **Heading.**  The along-track edge azimuth is the product heading.  The heading at a point
+   adds the meridian convergence across the swath, ``dx tan(lat) / R`` to the right of the
+   flight for an ascending pass and to the left for a descending one.
+   ``heading_offset_deg`` reports the difference to the circular-orbit azimuth and is never
+   applied.
+#. **Incidence and elevation.**  A cubic polynomial of ``dfrac`` per beam
+   (``data/rcm_beam_profiles.json``), fitted on the pooled nodes of that beam.  A beam without
+   truth has no profile and gives no angle rather than a made-up one.
+
+Reproduce (RCM, on the HPC with the CSA L1 archive and the EODMS daily Parquets):
+
+.. code-block:: bash
+
+   python scripts/build_rcm_l1_truth.py truth.parquet --inventory rcm_l1_products.txt
+   python scripts/calibrate_rcm_beams.py truth.parquet src/s1_geometry/data/rcm_beam_profiles.json
+   python scripts/validate_rcm_heading.py truth.parquet heading_validation.parquet
+
 Reproduce
 ---------
 

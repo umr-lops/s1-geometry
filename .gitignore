@@ -14,3 +14,6 @@ examples/data/*_angles.parquet
 
 # container images, built with `apptainer build <name>.sif apptainer.def`
 *.sif
+
+# pixi environment
+.pixi/

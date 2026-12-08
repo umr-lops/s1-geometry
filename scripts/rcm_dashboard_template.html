@@ -1,0 +1,718 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RCM geometry: method and evaluation</title>
+<style>
+:root{
+  color-scheme:light;
+  --bg:#f6f6f6; --surface:#ffffff; --surface-2:#f0f0f0; --line:#e2e2e2; --grid:#ececec;
+  --text:#191919; --text-2:#666666; --text-3:#8a8a8a;
+  --s1:#257de0; --s2:#f47230; --s3:#00b894; --s7:#6a4ce2;
+  --good:#006c10; --warn:#9a6700; --crit:#b3261e; --focus:#257de0;
+}
+@media (prefers-color-scheme:dark){
+  :root:where(:not([data-theme="light"])){
+    color-scheme:dark;
+    --bg:#101010; --surface:#191919; --surface-2:#232323; --line:#333333; --grid:#2a2a2a;
+    --text:#efefef; --text-2:#9c9c9c; --text-3:#7d7d7d;
+    --s1:#338ced; --s2:#e76624; --s3:#00a888; --s7:#9887ef;
+    --good:#0aac23; --warn:#fbb315; --crit:#eb6263; --focus:#338ced;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#101010; --surface:#191919; --surface-2:#232323; --line:#333333; --grid:#2a2a2a;
+  --text:#efefef; --text-2:#9c9c9c; --text-3:#7d7d7d;
+  --s1:#338ced; --s2:#e76624; --s3:#00a888; --s7:#9887ef;
+  --good:#0aac23; --warn:#fbb315; --crit:#eb6263; --focus:#338ced;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:64px;scrollbar-color:var(--text-3) var(--bg)}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--s1)}
+code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.88em}
+code{background:var(--surface-2);padding:.08em .35em;border-radius:4px}
+pre{background:var(--surface-2);padding:12px 14px;border-radius:8px;overflow:auto;line-height:1.45;margin:8px 0}
+pre code{background:none;padding:0}
+nav{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(6px);
+  border-bottom:1px solid var(--line);display:flex;gap:4px;align-items:center;padding:8px 16px;overflow-x:auto;
+  scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav a{color:var(--text-2);text-decoration:none;padding:5px 10px;border-radius:6px;white-space:nowrap;font-size:13.5px}
+nav a:hover{background:var(--surface-2);color:var(--text)}
+nav a.home{color:var(--text);font-weight:600}
+html.framed nav a.home,html.framed #theme{display:none}   /* the docs page drives the theme */
+nav a.on{background:var(--surface-2);color:var(--text);font-weight:600}
+nav .sp{flex:1}
+button{font:inherit;color:var(--text);background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:4px 10px;cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+main{max-width:1120px;margin:0 auto;padding:24px 16px 72px}
+header.hero{padding:28px 0 8px}
+h1{font-size:30px;line-height:1.2;margin:0 0 8px;letter-spacing:-.01em}
+h2{font-size:22px;margin:0 0 4px;letter-spacing:-.005em}
+h3{font-size:16px;margin:22px 0 6px}
+.lede{color:var(--text-2);font-size:16.5px;max-width:78ch;margin:0}
+.meta{color:var(--text-3);font-size:12.5px;margin-top:10px}
+section{margin-top:40px}
+section>.sub{color:var(--text-2);margin:0 0 14px;max-width:80ch}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:12px 0}
+.card>h3:first-child{margin-top:0}
+.grid{display:grid;gap:12px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(430px,1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:10px;margin-top:18px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.kpi .l{color:var(--text-2);font-size:12.5px}
+.kpi .v{font-size:27px;font-weight:650;letter-spacing:-.01em;line-height:1.2;margin:2px 0}
+.kpi .n{color:var(--text-3);font-size:12px}
+.steps{counter-reset:s;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:12px 0}
+.step{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;position:relative}
+.step:before{counter-increment:s;content:counter(s);display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;
+  background:var(--s1);color:#fff;font-size:12px;font-weight:700;margin-bottom:6px}
+.step b{display:block;margin-bottom:2px}
+.step p{margin:0;color:var(--text-2);font-size:13.5px}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:stretch;margin:10px 0}
+.flow .b{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13.5px;flex:1 1 150px}
+.flow .b b{display:block;font-size:17px}
+.flow .a{align-self:center;color:var(--text-3);font-size:18px}
+table{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--text-2);font-weight:600;font-size:12.5px;background:var(--surface)}
+.scroll th{position:sticky;top:0;z-index:1}
+td.n,th.n{text-align:right}
+.scroll{max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+details{margin-top:8px}
+summary{cursor:pointer;color:var(--text-2);font-size:13px}
+.note{border-left:3px solid var(--s1);background:var(--surface-2);padding:8px 12px;border-radius:0 8px 8px 0;margin:10px 0;font-size:14px}
+.note.warn{border-color:var(--warn)}
+.note.bad{border-color:var(--crit)}
+.pill{display:inline-flex;gap:4px;align-items:center;font-size:12px;padding:1px 8px;border-radius:999px;border:1px solid var(--line);white-space:nowrap}
+.pill.ok{color:var(--good)} .pill.wa{color:var(--warn)} .pill.no{color:var(--crit)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--text-2);margin:2px 0 6px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:5px}
+.legend i.ln{height:3px;border-radius:2px;vertical-align:4px;width:16px}
+.chart{position:relative;width:100%}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart text{font:11.5px system-ui,sans-serif;fill:var(--text-2)}
+.chart .val{fill:var(--text);font-weight:600}
+.chart .ttl{font-size:12px;fill:var(--text-2)}
+.chart .hit{fill:transparent}
+.chart .hit:hover,.chart .hit:focus{fill:color-mix(in srgb,var(--text) 6%,transparent)}
+.tip{position:fixed;z-index:50;pointer-events:none;background:var(--surface);border:1px solid var(--line);border-radius:8px;
+  box-shadow:0 4px 18px rgba(0,0,0,.18);padding:8px 10px;font-size:12.5px;min-width:130px;opacity:0;transition:opacity .08s}
+.tip .h{color:var(--text-2);margin-bottom:3px}
+.tip .r{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.tip .r span:first-child{display:flex;gap:6px;align-items:center;color:var(--text-2)}
+.tip .r b{font-variant-numeric:tabular-nums}
+.tip i{display:inline-block;width:12px;height:3px;border-radius:2px}
+.explorer{display:grid;grid-template-columns:minmax(300px,1.15fr) minmax(300px,1fr);gap:14px}
+@media(max-width:820px){.explorer{grid-template-columns:1fr}}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-bottom:10px}
+.ctrl label{font-size:13px;color:var(--text-2);display:flex;gap:8px;align-items:center}
+select{font:inherit;background:var(--surface-2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:4px 8px;max-width:100%}
+input[type=range]{width:min(320px,70vw);accent-color:var(--s1)}
+.readout{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;font-size:14px;margin:6px 0}
+.readout dt{color:var(--text-2)} .readout dd{margin:0;font-variant-numeric:tabular-nums}
+.readout dd b{font-size:17px}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:10px 0}
+.kv div{background:var(--surface-2);border-radius:8px;padding:8px 10px}
+.kv b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.kv span{color:var(--text-2);font-size:12.5px}
+footer{margin-top:48px;color:var(--text-3);font-size:12.5px;border-top:1px solid var(--line);padding-top:14px}
+.cmp td:first-child{font-weight:600;width:22%}
+.small{font-size:12.5px;color:var(--text-2)}
+</style>
+</head>
+<body>
+<nav id="nav" aria-label="Sections">
+  <a class="home" target="_top" href="https://s1-geometry.readthedocs.io/en/latest/rcm.html">&larr; s1-geometry docs</a><a href="#problem">Problem</a><a href="#method">How it works</a><a href="#calibration">Calibration</a>
+  <a href="#evaluation">Evaluation</a><a href="#samples">Samples</a><a href="#s1">vs Sentinel-1</a><a href="#limits">Limits</a>
+  <span class="sp"></span><button id="theme" type="button" aria-label="Toggle light and dark theme">Theme</button>
+</nav>
+<main>
+<header class="hero">
+  <h1>RCM geometry: incidence, elevation and heading from the catalogue footprint</h1>
+  <p class="lede">What was built in <code>s1-geometry</code> for the RADARSAT Constellation Mission, how it works, how it was
+  calibrated and evaluated, a few real examples, and how it compares with the Sentinel-1 results.
+  Every number below is computed from the data tables and the shipped code, not typed in.</p>
+  <p class="meta">Generated <span data-k="meta.generated"></span> from commit <code data-k="meta.commit"></code>
+  &middot; sample day <span data-k="meta.day"></span> &middot; <code>scripts/make_rcm_dashboard.py</code></p>
+  <div class="kpis" id="kpis"></div>
+</header>
+
+<!-- 1 -->
+<section id="problem">
+  <h2>1. The problem</h2>
+  <p class="sub">An RCM product in the EODMS catalogue carries almost nothing about its viewing geometry. The goal: heading, incidence
+  and elevation angles at a point of the product, with no SAR data and no orbit file.</p>
+  <div class="grid g2">
+    <div class="card">
+      <h3>What the catalogue gives</h3>
+      <table>
+        <tr><th>Field</th><th>Used?</th><th>Why</th></tr>
+        <tr><td><code>geometry</code></td><td><span class="pill ok">&#10003; used</span></td><td>4-corner footprint (WKB bytes), always a closed ring</td></tr>
+        <tr><td><code>orbitDirection</code></td><td><span class="pill ok">&#10003; input</span></td><td>Always present. Never guessed from the ring, since a wrong guess costs ~14&deg; of incidence</td></tr>
+        <tr><td><code>beamMnemonic</code></td><td><span class="pill ok">&#10003; input</span></td><td>Selects the calibrated profile</td></tr>
+        <tr><td><code>lookOrientation</code></td><td><span class="pill ok">&#10003; audited</span></td><td>Right-looking on every product</td></tr>
+        <tr><td><code>incidenceAngle</code></td><td><span class="pill no">&#10007; not used</span></td><td>One integer per beam <em>mode</em>, see the next card</td></tr>
+        <tr><td>satellite distance, per-point angles</td><td><span class="pill no">&#10007; absent</span></td><td>Hence the calibration on L1 truth</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <h3>Why the catalogue incidence cannot be used</h3>
+      <p>It is one value per beam mode. <code>SC50MA</code> and <code>SC50MC</code> are both labelled
+      <b data-k="coverage.beam_incidence_label.SC50MA" data-int></b>&deg;, but their real incidence ranges are
+      <b>18.9&ndash;46.1&deg;</b> and <b>34.2&ndash;54.9&deg;</b>. On <code>SC50ME</code> it is
+      <b data-k="coverage.beam_incidence_label.SC50ME" data-int></b>.</p>
+      <h3>What the audit of the whole catalogue found</h3>
+      <div class="kv">
+        <div><b data-k="coverage.total" data-int></b><span>products audited</span></div>
+        <div><b data-k="coverage.clockwise" data-int></b><span>clockwise rings: vertex order is not reliable</span></div>
+        <div><b data-k="coverage.dateline" data-int></b><span>footprints cross &plusmn;180&deg; (2.3%)</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="note">Sentinel-1 gets its geometry by inverting the satellite distance from the footprint width. The RCM catalogue has no
+  such handle, so the incidence and elevation come from <b>per-beam profiles calibrated on the L1 archive</b>, and the heading from
+  the polygon itself.</div>
+</section>
+
+<!-- 2 -->
+<section id="method">
+  <h2>2. How it works</h2>
+  <p class="sub">Five steps, all from the four corners, the pass direction and the beam. Try it below on real footprints.</p>
+  <div class="steps">
+    <div class="step"><b>Unwrap and project</b><p>Longitudes are unwrapped around the footprint (a ring across &plusmn;180&deg; is a normal ring), then projected to a local east/north km frame.</p></div>
+    <div class="step"><b>Find the flight direction</b><p>Of the two edge families, the one closest to the circular-orbit azimuth (inclination 97.74&deg;) is along-track. Vertex order is never used.</p></div>
+    <div class="step"><b>Near and far range</b><p>The radar looks right, so the near range line is the along-track edge on the right of the flight. Their gap is the swath width.</p></div>
+    <div class="step"><b>Heading</b><p>The along-track edge azimuth is the product heading. At a point it turns by <code>dx&middot;tan(lat)/R</code> across the swath (meridian convergence).</p></div>
+    <div class="step"><b>Profile lookup</b><p><code>dfrac</code> (0 near, 1 far, measured perpendicular to the flight) goes into the beam's cubic profile to give incidence and elevation.</p></div>
+  </div>
+
+  <div class="card">
+    <h3>Explorer</h3>
+    <div class="ctrl">
+      <label>Footprint <select id="sample"></select></label>
+      <label>Across-track position <input id="dfrac" type="range" min="0" max="1" step="0.005" value="0.5" aria-label="Across-track position dfrac"></label>
+    </div>
+    <p class="small" id="why" style="margin:0 0 8px"></p>
+    <div class="explorer">
+      <div><div class="chart" id="fpchart"></div></div>
+      <div>
+        <div class="chart" id="profchart"></div>
+        <dl class="readout" id="readout"></dl>
+        <p class="small" id="libcheck"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 3 -->
+<section id="calibration">
+  <h2>3. Calibration: where the profiles come from</h2>
+  <p class="sub">Per-beam profiles are fitted on the incidence and elevation of RCM L1 products. Only the annotation XML is read (about 1.5 MB per product), never the imagery.</p>
+  <div class="flow" id="flow"></div>
+  <div class="grid g2">
+    <div class="card"><h3>Products per beam</h3><p class="small" style="margin:0 0 6px">Top 18 beams by number of truth products. Brighter bars have a leave-one-product-out score (5 or more products).</p>
+      <div class="chart" id="c_beams"></div></div>
+    <div class="card"><h3>Held-out error per beam</h3><p class="small" style="margin:0 0 6px">Leave-one-product-out RMSE, beams with 5 or more products (degrees).</p>
+      <div class="legend" id="lg_beam"></div><div class="chart" id="c_lopo_beam"></div></div>
+  </div>
+  <div class="card">
+    <h3>Pitfalls that each cost a wrong result once</h3>
+    <table>
+      <tr><td><code>lineTimeOrdering = Decreasing</code></td><td>On some products image line 0 is the <em>latest</em> time (an ascending SC50MC). Ignoring it gave a 5.8&deg; incidence error.</td></tr>
+      <tr><td>Geodetic nadir</td><td>Elevation is measured from the geodetic nadir: 0.008&ndash;0.021&deg; against the xsar netCDF, 0.019&ndash;0.038&deg; from the geocentric one.</td></tr>
+      <tr><td>Flipped netCDF axes</td><td>The xsar files have <code>lines_flipped</code> / <code>samples_flipped</code>; they are mirrored before comparing with the annotation.</td></tr>
+      <tr><td>Incidence table</td><td>The product's own table is exactly what xsar reads (0.0000&deg; on SC50MC).</td></tr>
+    </table>
+  </div>
+  <details class="card"><summary>Table view: all <span data-k="meta.beams_profiled" data-int></span> beams</summary><div class="scroll" id="t_beams"></div></details>
+</section>
+
+<!-- 4 -->
+<section id="evaluation">
+  <h2>4. Evaluation</h2>
+  <p class="sub">Heading is scored against the L1 geolocation grid. Incidence and elevation are scored <em>leave-one-product-out</em>: each product is predicted by a fit that never saw it.</p>
+
+  <h3>4.1 Heading</h3>
+  <div class="kv" id="kv_head"></div>
+  <div class="grid g2">
+    <div class="card"><h3>Error of the footprint heading, per product</h3>
+      <p class="small" style="margin:0 0 6px">Footprint heading minus the flight direction at the scene centre (degrees). The circular-orbit azimuth it replaces has an RMSE of <b data-k="heading.overall.yardstick_rmse" data-d="1"></b>&deg;. The two humps are the ascending and the descending passes.</p>
+      <div class="chart" id="c_hist"></div></div>
+    <div class="card"><h3>Error at one range pixel, by latitude</h3>
+      <p class="small" style="margin:0 0 6px">RMSE in degrees. The product heading alone against the heading with the convergence term.</p>
+      <div class="legend" id="lg_conv"></div><div class="chart" id="c_conv"></div></div>
+  </div>
+  <div class="note warn">A mirror-image bias by pass remains unexplained: <b data-k="heading.by_pass.0.bias" data-d="3" data-sign></b>&deg; ascending,
+  <b data-k="heading.by_pass.1.bias" data-d="3" data-sign></b>&deg; descending. It does not depend on satellite or beam.</div>
+  <details class="card"><summary>Table view: heading by latitude, pass and satellite</summary><div class="scroll" id="t_head"></div></details>
+
+  <h3>4.2 Incidence and elevation</h3>
+  <div class="kv" id="kv_inc"></div>
+  <div class="grid g2">
+    <div class="card"><h3>By latitude</h3><div class="legend" id="lg_lat"></div><div class="chart" id="c_lat"></div></div>
+    <div class="card"><h3>By position across the swath</h3><div class="legend" id="lg_pos"></div><div class="chart" id="c_pos"></div></div>
+  </div>
+  <div class="grid g2">
+    <div class="card"><h3>By satellite</h3><p class="small" style="margin:0 0 6px">No satellite offset: the three differ by less than 0.004&deg;.</p><div class="scroll" id="t_sat"></div></div>
+    <div class="card"><h3>Cubic profile against a straight line</h3>
+      <p class="small" style="margin:0 0 6px">Median per-product RMSE on the <span data-k="scansar.products" data-int></span> products of the 8 wide ScanSAR beams (<code>SC50M*</code>, <code>SCLN*</code>).</p>
+      <div class="chart" id="c_lin"></div></div>
+  </div>
+  <details class="card"><summary>Table view: held-out error by latitude and swath position</summary><div class="scroll" id="t_lopo"></div></details>
+
+  <h3>4.3 Coverage: what is and is not validated</h3>
+  <div class="grid g2">
+    <div class="card"><h3>Catalogue by latitude</h3>
+      <p class="small" style="margin:0 0 6px">Share of all products in each |latitude| band, and the share of that band on a beam with 20 or more truth products within 10&deg; of its latitude range.</p>
+      <div class="legend" id="lg_cov"></div><div class="chart" id="c_cov"></div></div>
+    <div class="card"><h3>What this means</h3>
+      <div class="kv">
+        <div><b data-k="coverage.above_67" data-pct data-d="0"></b><span>of the catalogue is above 67&deg; (mostly Arctic ScanSAR): nothing validated</span></div>
+        <div><b data-k="coverage.solid" data-pct data-d="1"></b><span>of products are on a solidly calibrated beam within range</span></div>
+        <div><b data-k="coverage.profile" data-pct data-d="1"></b><span>have some profile</span></div>
+      </div>
+      <p class="small">Largest beams with no profile (no truth in the archive): <span id="uncov"></span>. They get a heading and <code>calibrated=False</code>.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 5 -->
+<section id="samples">
+  <h2>5. Samples</h2>
+  <p class="sub">The same code on a real catalogue day: <span data-k="day.summary.rows" data-int></span> products of <span data-k="meta.day"></span>,
+  run through <code>add_rcm_angle_columns</code>.</p>
+  <div class="kv" id="kv_day"></div>
+  <div class="card"><h3>The least and the most polar product of each of the eight busiest beams</h3><div class="scroll" id="t_day"></div></div>
+  <div class="grid g2">
+    <div class="card"><h3>Python</h3>
+<pre><code>from s1_geometry import estimate_geometry
+from s1_geometry.table import add_rcm_angle_columns
+
+geo = estimate_geometry(row.geometry, mode="RCM",
+                        beam=row.beamMnemonic,
+                        orbit_direction=row.orbitDirection)
+geo.incidence_deg, geo.elevation_deg, geo.heading_deg
+geo.calibrated, geo.extrapolated
+
+df = add_rcm_angle_columns(df)   # a whole EODMS table</code></pre></div>
+    <div class="card"><h3>Command line</h3>
+<pre><code>s1-geometry rcm footprint.geojson \
+    --orbit Ascending --beam SC50MA \
+    --lon -10.2 --lat 19.4 --json</code></pre>
+      <p class="small">Output columns of the table helper: <code>sar_incidence_angle</code>, <code>sar_elevation_angle</code>, <code>sar_ground_heading</code>,
+      <code>rcm_product_heading</code>, <code>rcm_heading_offset</code>, <code>rcm_dfrac</code>, <code>rcm_angles_calibrated</code>,
+      <code>rcm_n_products</code>, <code>rcm_extrapolated</code>.</p></div>
+  </div>
+</section>
+
+<!-- 6 -->
+<section id="s1">
+  <h2>6. Comparison with Sentinel-1</h2>
+  <p class="sub">Median per-product RMSE. S1 against ESA L2 OCN (<code>docs/certification.rst</code>); RCM against the L1 annotation, leave-one-product-out for the angles.</p>
+  <div class="grid g2">
+    <div class="card"><h3>Incidence, latitude below 60&deg;</h3><div class="legend" id="lg_s1"></div><div class="chart" id="c_s1_inc"></div></div>
+    <div class="card"><h3>Heading, latitude below 60&deg;</h3><div class="legend" id="lg_s1b"></div><div class="chart" id="c_s1_head"></div></div>
+  </div>
+  <div class="grid g2">
+    <div class="card"><h3>Above 60&deg;: Sentinel-1 only</h3>
+      <p class="small" style="margin:0 0 6px">Median per-product RMSE (degrees). Heading polynomials are extrapolated there. RCM has no truth above 57&deg;, so there is no bar to draw.</p>
+      <div class="legend" id="lg_hi"></div><div class="chart" id="c_hi"></div></div>
+    <div class="card"><h3>Wave mode (WV) for scale</h3>
+      <div class="kv">
+        <div><b data-k="s1.wv.incidence" data-d="3"></b><span>incidence RMSE, &deg;</span></div>
+        <div><b data-k="s1.wv.elevation" data-d="3"></b><span>elevation RMSE, &deg;</span></div>
+        <div><b data-k="s1.wv.heading" data-d="2"></b><span>heading RMSE, &deg;</span></div>
+      </div>
+      <p class="small">164 ESA L2 OCN products, 2.97 million cells, all cells pooled (not a per-product median). WV is a different problem: many small imagettes whose
+      satellite distance is modelled from the orbit.</p></div>
+  </div>
+  <div class="card">
+    <h3>How the two methods differ</h3>
+    <table class="cmp">
+      <tr><th></th><th>Sentinel-1 (IW / EW)</th><th>RCM</th></tr>
+      <tr><td>Pass direction</td><td>Inferred from the ring (wrong on 0.3% of IW and 8% of EW rings)</td><td>An input (<code>orbitDirection</code>)</td></tr>
+      <tr><td>Satellite distance</td><td>Inverted from the swath width, in a 697.6&ndash;725.8 km altitude band</td><td>Not needed</td></tr>
+      <tr><td>Incidence and elevation</td><td>Off-nadir geometry, sub-swath beams</td><td>Per-beam cubic profile of <code>dfrac</code></td></tr>
+      <tr><td>Heading</td><td>Latitude polynomials per orbit direction</td><td>Footprint edge azimuth plus the convergence term</td></tr>
+      <tr><td>Fitted on</td><td>ESA L2 OCN grids</td><td>RCM L1 annotation (<span data-k="meta.truth_products" data-int></span> products)</td></tr>
+      <tr><td>Validated to</td><td>Beyond 60&deg; with larger errors</td><td>57&deg; only</td></tr>
+    </table>
+  </div>
+  <div class="note warn"><b>Read this as scale, not as a ranking.</b> The two truths differ (an ESA product against a geolocation grid), the S1 samples are
+  small (<span data-k="s1.iw_low.products" data-int></span> IW and <span data-k="s1.ew_low.products" data-int></span> EW products below 60&deg;), and the RCM profiles were
+  calibrated on the same archive they are scored on: leave-one-out removes the product but not its neighbours on the same orbit. Part of any gap in RCM's favour may come from
+  the truth and the calibration set rather than from the method.</div>
+</section>
+
+<!-- 7 -->
+<section id="limits">
+  <h2>7. Limits, next steps and how to reproduce</h2>
+  <div class="grid g2">
+    <div class="card"><h3>Limits</h3>
+      <ul>
+        <li>Nothing is validated above 57&deg;: <code>heading_validated</code> is false and <code>extrapolated</code> true there.</li>
+        <li>Beams with few truth products are not validated: a one-product beam shows an RMSE near 0 only because 123 nodes fit 4 coefficients. See <code>n_products</code>.</li>
+        <li>A beam without a profile returns no incidence or elevation, never a made-up one.</li>
+        <li>The mirror pass bias of the heading is unexplained.</li>
+        <li><code>heading_offset_deg</code> inside the truth range is the circular-orbit yardstick's error, not the footprint's.</li>
+      </ul></div>
+    <div class="card"><h3>Next steps</h3>
+      <ul>
+        <li>RCM products above 57&deg; to validate the Arctic third of the catalogue and the polar heading.</li>
+        <li>A latitude term in the profile: the error grows steadily with latitude.</li>
+        <li>A higher degree or edge-weighted fit: the error is 2&ndash;3&times; larger at the swath edges.</li>
+        <li>More truth for the beams still under 200 products.</li>
+      </ul></div>
+  </div>
+  <div class="card"><h3>Reproduce</h3>
+<pre><code>pixi run python scripts/audit_rcm_catalogue.py
+pixi run python scripts/build_rcm_l1_truth.py ../data/rcm_l1_truth.parquet --inventory ../data/rcm_l1_products.txt
+pixi run python scripts/calibrate_rcm_beams.py ../data/rcm_l1_truth.parquet src/s1_geometry/data/rcm_beam_profiles.json \
+    --dump-residuals ../data/rcm_lopo_residuals.parquet
+pixi run python scripts/validate_rcm_heading.py ../data/rcm_l1_truth.parquet ../data/rcm_heading_validation.parquet
+pixi run python scripts/make_rcm_dashboard.py            # this page</code></pre>
+    <p class="small">Code: <code>src/s1_geometry/rcm.py</code>. Profiles: <code>src/s1_geometry/data/rcm_beam_profiles.json</code>.
+    Docs: <a target="_top" href="https://s1-geometry.readthedocs.io/en/latest/usage.html">usage</a>, <a target="_top" href="https://s1-geometry.readthedocs.io/en/latest/certification.html">certification</a>, <a target="_top" href="https://s1-geometry.readthedocs.io/en/latest/methodology.html">how it works</a>.</p></div>
+</section>
+<footer>Generated by <code>scripts/make_rcm_dashboard.py</code> on <span data-k="meta.generated"></span> (commit <span data-k="meta.commit"></span>). Self-contained: no network, no external files.</footer>
+</main>
+<div class="tip" id="tip" role="status"></div>
+
+<script>
+const D=/*__DATA__*/null;
+(function(){
+"use strict";
+const NS="http://www.w3.org/2000/svg";
+const $=(s,r=document)=>r.querySelector(s);
+const fmt=(x,d=3)=>x==null||Number.isNaN(x)?"–":Number(x).toFixed(d);
+const intf=x=>x==null?"–":Math.round(x).toLocaleString("en-US");
+const deg=r=>r*180/Math.PI, rad=d=>d*Math.PI/180;
+const col=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function h(tag,attrs,...kids){const e=document.createElement(tag);for(const k in attrs||{}){if(k==="class")e.className=attrs[k];else e.setAttribute(k,attrs[k]);}
+  for(const c of kids){if(c==null)continue;e.append(c.nodeType?c:document.createTextNode(String(c)));}return e;}
+function s(tag,attrs,text){const e=document.createElementNS(NS,tag);for(const k in attrs||{})e.setAttribute(k,attrs[k]);if(text!=null)e.textContent=text;return e;}
+const get=(o,p)=>p.split(".").reduce((a,k)=>a==null?a:a[k],o);
+
+/* ---- theme ---- */
+const root=document.documentElement;
+$("#theme").addEventListener("click",()=>{
+  const dark=root.dataset.theme?root.dataset.theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;
+  root.dataset.theme=dark?"light":"dark";
+});
+
+/* ---- prose numbers: every data-k element is filled from D ---- */
+document.querySelectorAll("[data-k]").forEach(e=>{
+  let v=get(D,e.dataset.k);if(v==null){e.textContent="–";return;}
+  if("pct" in e.dataset)v*=100;
+  const d=e.dataset.d!=null?+e.dataset.d:null;
+  let t="int" in e.dataset?intf(v):typeof v==="number"?fmt(v,d==null?3:d):String(v);
+  if("sign" in e.dataset&&v>0)t="+"+t;
+  if("pct" in e.dataset)t+="%";
+  e.textContent=t;
+});
+
+/* ---- tooltip ---- */
+const tip=$("#tip");
+function showTip(ev,head,rows){
+  tip.replaceChildren(h("div",{class:"h"},head),...rows.map(r=>h("div",{class:"r"},
+    h("span",{},r.color?(()=>{const i=h("i");i.style.background=r.color;return i;})():null,r.name),h("b",{},r.value))));
+  tip.style.opacity=1;
+  const w=tip.offsetWidth,hh=tip.offsetHeight;
+  let x=ev.clientX+14,y=ev.clientY+14;
+  if(x+w>innerWidth-8)x=ev.clientX-w-14;if(y+hh>innerHeight-8)y=ev.clientY-hh-14;
+  tip.style.left=Math.max(4,x)+"px";tip.style.top=Math.max(4,y)+"px";
+}
+const hideTip=()=>{tip.style.opacity=0;};
+function focusPoint(node){const r=node.getBoundingClientRect();return{clientX:r.left+r.width/2,clientY:r.top+r.height/3};}
+function bindTip(node,head,rows){
+  node.addEventListener("pointermove",e=>showTip(e,head,rows));
+  node.addEventListener("pointerleave",hideTip);
+  node.addEventListener("focus",()=>showTip(focusPoint(node),head,rows));
+  node.addEventListener("blur",hideTip);
+}
+
+/* ---- scales ---- */
+/* round-number axis: a step of 1, 2, 2.5 or 5 times a power of ten, about 4 intervals */
+function niceScale(v,n=4){
+  if(!(v>0))return{max:1,step:.25,dec:2};
+  const raw=v/n,mag=Math.pow(10,Math.floor(Math.log10(raw)));
+  const step=[1,2,2.5,5,10].map(k=>k*mag).find(x=>x>=raw*0.999);
+  let dec=Math.max(0,Math.ceil(-Math.log10(step)-1e-9));
+  while(Math.abs(step*Math.pow(10,dec)-Math.round(step*Math.pow(10,dec)))>1e-6)dec++;
+  return{max:step*Math.ceil(v/step-1e-9),step,dec};
+}
+
+function legend(el,items){el.replaceChildren(...items.map(it=>{const i=h("i",{class:it.line?"ln":""});i.style.background=it.color;return h("span",{},i,it.name);}));}
+
+/* ---- grouped vertical bars: categories on x, one bar per series ---- */
+function groupBars(el,{cats,series,ymax,unit="",labels=false,height=250,digits=3,note}){
+  const W=640,H=height,m={l:44,r:10,t:12,b:34},iw=W-m.l-m.r,ih=H-m.t-m.b;
+  const sc=niceScale(ymax||Math.max(...series.flatMap(x=>x.values.filter(v=>v!=null)))),mx=ymax||sc.max;
+  const svg=s("svg",{viewBox:`0 0 ${W} ${H}`,role:"img"});
+  for(let t=0;t<=mx+sc.step*1e-6;t+=sc.step){const y=m.t+ih-ih*t/mx;
+    svg.append(s("line",{x1:m.l,x2:W-m.r,y1:y,y2:y,stroke:col("--grid"),"stroke-width":1}));
+    svg.append(s("text",{x:m.l-6,y:y+4,"text-anchor":"end"},t.toFixed(sc.dec)));}
+  const band=iw/cats.length,bw=Math.min(24,(band*0.72)/series.length),gap=2;
+  cats.forEach((c,i)=>{
+    const cx=m.l+band*(i+.5),tot=series.length*bw+(series.length-1)*gap;
+    series.forEach((se,j)=>{const v=se.values[i];if(v==null)return;
+      const bh=Math.max(1,ih*v/mx),x=cx-tot/2+j*(bw+gap),y=m.t+ih-bh;
+      svg.append(s("path",{d:`M${x},${m.t+ih}V${y+4}Q${x},${y} ${x+4},${y}H${x+bw-4}Q${x+bw},${y} ${x+bw},${y+4}V${m.t+ih}Z`,fill:se.color}));
+      if(labels)svg.append(s("text",{x:x+bw/2,y:y-4,"text-anchor":"middle",class:"val"},fmt(v,v<1?2:1)));});
+    svg.append(s("text",{x:cx,y:H-m.b+16,"text-anchor":"middle"},c));
+    const hit=s("rect",{x:m.l+band*i,y:m.t,width:band,height:ih,class:"hit",tabindex:0,role:"img",
+      "aria-label":c+": "+series.map(se=>se.name+" "+fmt(se.values[i],digits)).join(", ")});
+    bindTip(hit,c,series.map(se=>({name:se.name,color:se.color,value:se.values[i]==null?"–":fmt(se.values[i],digits)+unit})));
+    svg.append(hit);});
+  svg.append(s("line",{x1:m.l,x2:W-m.r,y1:m.t+ih,y2:m.t+ih,stroke:col("--text-3"),"stroke-width":1}));
+  el.replaceChildren(svg);if(note)el.append(h("p",{class:"small"},note));
+}
+
+/* ---- horizontal bars, one series, value at the tip ---- */
+function hBars(el,rows,{unit="",digits=0,max,rowH=24,labelW=104,colorOf}){
+  const W=640,m={l:labelW,r:56,t:4,b:4},H=m.t+m.b+rows.length*rowH,iw=W-m.l-m.r;
+  const mx=max||Math.max(...rows.map(r=>r.value)),svg=s("svg",{viewBox:`0 0 ${W} ${H}`,role:"img"});
+  rows.forEach((r,i)=>{const y=m.t+i*rowH+3,bw=Math.max(2,iw*r.value/mx),c=colorOf?colorOf(r):(r.color||col("--s1"));
+    svg.append(s("text",{x:m.l-8,y:y+12,"text-anchor":"end"},r.label));
+    svg.append(s("path",{d:`M${m.l},${y}H${m.l+bw-4}Q${m.l+bw},${y} ${m.l+bw},${y+4}V${y+14}Q${m.l+bw},${y+18} ${m.l+bw-4},${y+18}H${m.l}Z`,fill:c,opacity:r.dim?0.45:1}));
+    svg.append(s("text",{x:m.l+bw+6,y:y+13,class:"val"},r.value.toLocaleString("en-US",{maximumFractionDigits:digits})+unit));
+    const hit=s("rect",{x:0,y:y-2,width:W,height:rowH-2,class:"hit",tabindex:0,"aria-label":r.label+": "+r.value+unit});
+    bindTip(hit,r.label,(r.tip||[]).concat([{name:r.valueName||"Value",color:c,value:r.value.toLocaleString("en-US")+unit}]));svg.append(hit);});
+  el.replaceChildren(svg);
+}
+
+/* ---- tables ---- */
+function table(el,cols,rows){
+  const t=h("table",{},h("thead",{},h("tr",{},...cols.map(c=>h("th",{class:c.n?"n":""},c.h)))),
+    h("tbody",{},...rows.map(r=>h("tr",{},...cols.map(c=>{const v=c.f?c.f(r):r[c.k];const td=h("td",{class:c.n?"n":""});
+      if(v&&v.nodeType)td.append(v);else td.textContent=v==null?"–":String(v);return td;})))));
+  el.replaceChildren(t);
+}
+const pill=(cls,txt)=>h("span",{class:"pill "+cls},txt);
+
+/* ---- KPIs ---- */
+const H=D.heading.overall,L=D.lopo.overall,C=D.coverage;
+function kpi(l,v,n){return h("div",{class:"kpi"},h("div",{class:"l"},l),h("div",{class:"v"},v),h("div",{class:"n"},n));}
+$("#kpis").replaceChildren(
+  kpi("Heading, per product",fmt(H.rmse,3)+"°","RMSE vs the L1 grid, "+intf(H.n)+" products"),
+  kpi("Heading at a range pixel",fmt(H.pixel_conv,3)+"°","was "+fmt(H.pixel,2)+"° without the convergence term"),
+  kpi("Incidence",fmt(L.incidence,3)+"°","held out, "+intf(L.nodes)+" nodes, "+L.beams+" beams"),
+  kpi("Elevation",fmt(L.elevation,3)+"°","held out, same nodes"),
+  kpi("Truth",intf(D.meta.truth_products),"L1 products, "+intf(D.meta.truth_nodes)+" nodes, "+D.meta.beams_profiled+" beams"),
+  kpi("Not validated",fmt(C.above_67*100,0)+"%","of the catalogue is above 67°"));
+
+/* ---- calibration section ---- */
+$("#flow").replaceChildren(
+  ...[["L1 archive",intf(D.meta.archive_listing),"products listed"],["Selected",intf(D.meta.truth_products),"spread over beams and satellites"],
+      ["Sampled",intf(D.meta.truth_nodes),"nodes: 3 lines × ~41 range pixels"],["Fitted",String(D.meta.beams_profiled),"beams, one cubic each"],
+      ["Held out",String(D.beams.filter(b=>b.lopo_inc!=null).length),"beams scored leave-one-product-out"]]
+   .flatMap((b,i)=>[...(i?[h("span",{class:"a"},"→")]:[]),h("div",{class:"b"},b[0],h("b",{},b[1]),b[2])]));
+const blue=()=>col("--s1"),orange=()=>col("--s2"),aqua=()=>col("--s3");
+function drawBeams(){
+  const top=D.beams.slice(0,18);
+  hBars($("#c_beams"),top.map(b=>({label:b.beam,value:b.products,dim:b.lopo_inc==null,valueName:"Truth products",
+    tip:[{name:"Nodes",value:intf(b.nodes)},{name:"Satellites",value:String(b.satellites)},
+         {name:"Latitude",value:fmt(b.lat_min,0)+"° to "+fmt(b.lat_max,0)+"°"}]})),{labelW:84,colorOf:()=>blue()});
+  const sc=D.beams.filter(b=>b.lopo_inc!=null).sort((a,b)=>b.products-a.products);
+  legend($("#lg_beam"),[{name:"Incidence",color:blue()},{name:"Elevation",color:aqua()}]);
+  groupBars($("#c_lopo_beam"),{cats:sc.map(b=>b.beam),series:[{name:"Incidence",color:blue(),values:sc.map(b=>b.lopo_inc)},
+    {name:"Elevation",color:aqua(),values:sc.map(b=>b.lopo_ele)}],unit:"°",height:260,digits:3});
+  // rotate crowded category labels
+  $("#c_lopo_beam").querySelectorAll("svg > text").forEach(t=>{if(t.getAttribute("text-anchor")==="middle"){
+    const x=t.getAttribute("x"),y=t.getAttribute("y");t.setAttribute("transform",`rotate(-40 ${x} ${y-8})`);t.setAttribute("text-anchor","end");}});
+}
+table($("#t_beams"),[{h:"Beam",k:"beam"},{h:"Products",k:"products",n:1},{h:"Nodes",f:r=>intf(r.nodes),n:1},{h:"Sats",k:"satellites",n:1},
+  {h:"Latitude range",f:r=>fmt(r.lat_min,1)+" to "+fmt(r.lat_max,1)},{h:"Incidence at near/far",f:r=>fmt(r.inc_near,1)+" / "+fmt(r.inc_far,1),n:1},
+  {h:"Fit RMSE inc.",f:r=>fmt(r.fit_inc,3),n:1},{h:"Held-out inc.",f:r=>fmt(r.lopo_inc,3),n:1},{h:"Held-out elev.",f:r=>fmt(r.lopo_ele,3),n:1}],D.beams);
+
+/* ---- evaluation ---- */
+$("#kv_head").replaceChildren(
+  ...[[fmt(H.rmse,3)+"°","footprint heading, RMSE per product (bias "+(H.bias>=0?"+":"")+fmt(H.bias,3)+"°, p95 "+fmt(H.p95,3)+"°, max "+fmt(H.max,3)+"°)"],
+      [fmt(H.yardstick_rmse,2)+"°","circular-orbit azimuth, the yardstick of the heading offset (max "+fmt(H.yardstick_max,1)+"°)"],
+      [fmt(H.pixel_conv,3)+"°","at one range pixel with the convergence term, against "+fmt(H.pixel,2)+"° without"],
+      [fmt(H.cells,3)+"°","over every sampled point, three along-track positions (median "+fmt(H.cells_median,3)+"°, max "+fmt(H.cells_max,2)+"°)"],
+      [fmt(H.slope,3),"fitted convergence slope (1 expected)"],
+      [fmt(H.spread_median,1)+"°","median heading change across the swath, up to "+fmt(H.spread_max,1)+"°"]]
+  .map(x=>h("div",{},h("b",{},x[0]),h("span",{},x[1]))));
+function drawHeading(){
+  const hi=D.heading.hist,cats=hi.counts.map((_,i)=>fmt((hi.edges[i]+hi.edges[i+1])/2,2));
+  groupBars($("#c_hist"),{cats:cats.map((c,i)=>i%2===0?c:""),series:[{name:"Products",color:blue(),values:hi.counts}],height:230,digits:0,unit:" products"});
+  // histogram tooltips should name the bin
+  $("#c_hist").querySelectorAll(".hit").forEach((r,i)=>{const lo=hi.edges[i],up=hi.edges[i+1];
+    bindTip(r,fmt(lo,2)+"° to "+fmt(up,2)+"°",[{name:"Products",color:blue(),value:intf(hi.counts[i])}]);});
+  const bl=D.heading.by_lat;
+  legend($("#lg_conv"),[{name:"Product heading",color:orange()},{name:"With convergence term",color:blue()}]);
+  groupBars($("#c_conv"),{cats:bl.map(b=>b.band+"°"),series:[{name:"Product heading",color:orange(),values:bl.map(b=>b.pixel)},
+    {name:"With convergence term",color:blue(),values:bl.map(b=>b.pixel_conv)}],unit:"°",labels:true,height:240,digits:3});
+}
+table($("#t_head"),[{h:"Group",k:"g"},{h:"Products",k:"n",n:1},{h:"Footprint RMSE",f:r=>fmt(r.fp,3),n:1},{h:"Bias",f:r=>fmt(r.bias,3),n:1},
+  {h:"Orbit yardstick RMSE",f:r=>fmt(r.yard,2),n:1},{h:"Pixel RMSE",f:r=>fmt(r.px,3),n:1},{h:"With convergence",f:r=>fmt(r.pc,3),n:1}],
+  [...D.heading.by_lat.map(b=>({g:"|lat| "+b.band+"°",n:b.n,fp:b.footprint,bias:null,yard:b.yardstick,px:b.pixel,pc:b.pixel_conv})),
+   ...D.heading.by_pass.map(b=>({g:b.name,n:b.n,fp:b.rmse,bias:b.bias})),...D.heading.by_sat.map(b=>({g:b.name,n:b.n,fp:b.rmse,bias:b.bias}))]);
+
+$("#kv_inc").replaceChildren(
+  ...[[fmt(L.incidence,3)+"°","incidence RMSE, held out ("+L.beams+" beams with "+L.min_products+"+ products, "+intf(L.nodes)+" nodes)"],
+      [fmt(L.elevation,3)+"°","elevation RMSE, held out"],
+      [fmt(D.scansar.incidence,3)+"°","median per-product incidence RMSE, wide ScanSAR ("+intf(D.scansar.products)+" products)"],
+      [fmt(D.scansar.elevation,3)+"°","median per-product elevation RMSE, wide ScanSAR"]]
+  .map(x=>h("div",{},h("b",{},x[0]),h("span",{},x[1]))));
+function drawLopo(){
+  const bl=D.lopo.by_lat;legend($("#lg_lat"),[{name:"Incidence",color:blue()},{name:"Elevation",color:aqua()}]);
+  groupBars($("#c_lat"),{cats:bl.map(b=>b.band+"°"),series:[{name:"Incidence",color:blue(),values:bl.map(b=>b.incidence)},
+    {name:"Elevation",color:aqua(),values:bl.map(b=>b.elevation)}],unit:"°",labels:true,height:240});
+  const bp=D.lopo.by_pos;legend($("#lg_pos"),[{name:"Incidence",color:blue()},{name:"Elevation",color:aqua()}]);
+  groupBars($("#c_pos"),{cats:bp.map(b=>b.position.replace(" (near)","").replace(" (far)","")),series:[{name:"Incidence",color:blue(),values:bp.map(b=>b.incidence)},
+    {name:"Elevation",color:aqua(),values:bp.map(b=>b.elevation)}],unit:"°",labels:true,height:240,note:"Near range 0, far range 1."});
+  const S=D.scansar;
+  hBars($("#c_lin"),[{label:"Straight line between the edges",value:S.linear_incidence,valueName:"Median RMSE"},
+    {label:"Cubic profile (held out)",value:S.incidence,valueName:"Median RMSE"}],{unit:"°",digits:2,labelW:190,max:Math.max(S.linear_incidence,1)*1.1,
+    colorOf:r=>r.label.startsWith("Cubic")?blue():orange()});
+  $("#c_lin").append(h("p",{class:"small"},"The straight line reads "+fmt(Math.abs(S.linear_bias),2)+"° too low at the median: incidence is not linear in the across-track fraction."));
+}
+table($("#t_sat"),[{h:"Satellite",k:"satellite"},{h:"Nodes",f:r=>intf(r.nodes),n:1},{h:"Incidence RMSE",f:r=>fmt(r.incidence,3),n:1},{h:"Bias",f:r=>fmt(r.incidence_bias,4),n:1},
+  {h:"Elevation RMSE",f:r=>fmt(r.elevation,3),n:1},{h:"Bias",f:r=>fmt(r.elevation_bias,4),n:1}],D.lopo.by_sat);
+table($("#t_lopo"),[{h:"Group",k:"g"},{h:"Incidence RMSE",f:r=>fmt(r.i,3),n:1},{h:"Elevation RMSE",f:r=>fmt(r.e,3),n:1},{h:"Incidence bias",f:r=>fmt(r.ib,3),n:1}],
+  [...D.lopo.by_lat.map(b=>({g:"|lat| "+b.band+"°",i:b.incidence,e:b.elevation,ib:b.incidence_bias})),
+   ...D.lopo.by_pos.map(b=>({g:"dfrac "+b.position,i:b.incidence,e:b.elevation,ib:null}))]);
+
+function drawCoverage(){
+  const b=C.bands;legend($("#lg_cov"),[{name:"Share of the catalogue",color:blue()},{name:"On a solidly calibrated beam, in range",color:aqua()}]);
+  groupBars($("#c_cov"),{cats:b.map(x=>x.band+"°"),series:[{name:"Share of the catalogue",color:blue(),values:b.map(x=>x.share*100)},
+    {name:"On a solidly calibrated beam, in range",color:aqua(),values:b.map(x=>x.solid*100)}],unit:"%",labels:true,height:250,digits:1,ymax:100});
+}
+$("#uncov").textContent=C.uncovered.map(u=>u.beam+" ("+intf(u.products)+")").join(", ");
+
+/* ---- samples ---- */
+$("#kv_day").replaceChildren(...[[intf(D.day.summary.rows),"products on "+D.day.summary.day],[intf(D.day.summary.with_angles),"get incidence and elevation"],
+  [intf(D.day.summary.not_extrapolated),"of them not extrapolated ("+fmt(100*D.day.summary.not_extrapolated/D.day.summary.rows,0)+"% of the day)"],
+  [intf(D.day.summary.heading_validated),"are within the validated 57° for heading"],
+  [String(D.day.summary.uncalibrated_beams.length),"of "+D.day.summary.beams+" beams have no profile"]].map(x=>h("div",{},h("b",{},x[0]),h("span",{},x[1]))));
+const flag=r=>{const o=[];
+  o.push(r.calibrated?pill("ok","✓ calibrated"):pill("no","✗ no profile"));
+  if(r.calibrated)o.push(r.extrapolated?pill("wa","⚠ extrapolated"):pill("ok","✓ in range"));
+  o.push(r.validated?pill("ok","✓ heading"):pill("wa","⚠ heading"));
+  const w=h("span",{});w.append(...o.flatMap((p,i)=>i?[" ",p]:[p]));return w;};
+table($("#t_day"),[{h:"Product",f:r=>r.title.replace(/^RCM\d_OK\d+_PK\d+_\d_/,"").replace(/_(HH|VV|HV|VH|CH|CV).*$/,"")},{h:"Sat",k:"satellite"},{h:"Beam",k:"beam"},
+  {h:"Pass",f:r=>r.orbit.slice(0,4)+"."},{h:"Lat",f:r=>fmt(r.lat,1),n:1},{h:"Incidence",f:r=>fmt(r.incidence,2),n:1},{h:"Elevation",f:r=>fmt(r.elevation,2),n:1},
+  {h:"Heading",f:r=>fmt(r.heading,2),n:1},{h:"Offset",f:r=>fmt(r.offset,1),n:1},{h:"Status",f:flag}],D.day.rows);
+
+/* ---- Sentinel-1 comparison ---- */
+function drawS1(){
+  const A=D.scansar,S=D.s1,rc=blue(),iw=orange(),ew=aqua();
+  const items=[{name:"RCM, wide ScanSAR (held out)",color:rc},{name:"S1 IW",color:iw},{name:"S1 EW",color:ew}];
+  legend($("#lg_s1"),items);legend($("#lg_s1b"),items);
+  const vn="Median per-product RMSE";
+  const rows=(a,b,c)=>[{label:"RCM ("+intf(A.products)+" products)",value:a,color:rc,valueName:vn},
+    {label:"S1 IW ("+S.iw_low.products+" products)",value:b,color:iw,valueName:vn},
+    {label:"S1 EW ("+S.ew_low.products+" products)",value:c,color:ew,valueName:vn}];
+  const o={unit:"°",digits:3,labelW:150,rowH:34};
+  hBars($("#c_s1_inc"),rows(A.incidence,S.iw_low.incidence,S.ew_low.incidence),{...o,max:1.6});
+  hBars($("#c_s1_head"),rows(A.heading_point,S.iw_low.heading,S.ew_low.heading),{...o,max:0.6});
+  legend($("#lg_hi"),[{name:"S1 IW",color:iw},{name:"S1 EW",color:ew}]);
+  hBars($("#c_hi"),[{label:"Incidence, IW",value:S.iw_high.incidence,color:iw,valueName:vn},{label:"Incidence, EW",value:S.ew_high.incidence,color:ew,valueName:vn},
+    {label:"Heading, IW",value:S.iw_high.heading,color:iw,valueName:vn},{label:"Heading, EW",value:S.ew_high.heading,color:ew,valueName:vn}],
+    {unit:"°",digits:1,labelW:120,rowH:34,max:6});
+}
+
+/* ---- explorer ---- */
+const sel=$("#sample"),rng=$("#dfrac");
+D.samples.forEach((x,i)=>sel.append(h("option",{value:i},x.label+" – "+x.beam+", "+x.orbit.slice(0,4).toLowerCase()+", "+fmt(x.lat0,0)+"°")));
+const polyval=(c,x)=>c.reduce((a,k)=>a*x+k,0);
+function headingAt(S,t){const xkm=(t-0.5)*S.swath_km,lat=Math.max(-89,Math.min(89,S.lat0));
+  const turn=deg(xkm/D.meta.constants.earth_radius_km*Math.tan(rad(lat)));return(((S.heading+(S.ascending?turn:-turn))%360)+360)%360;}
+function anglesAt(S,t){return{inc:S.inc_coef?polyval(S.inc_coef,t):null,ele:S.ele_coef?polyval(S.ele_coef,t):null,head:headingAt(S,t)};}
+const wrap=a=>((a+540)%360)-180;
+function drawFootprint(S,t){
+  const el=$("#fpchart"),W=560,Hh=400,pad=34,C=S.corners,cx=(S.near[0]+S.far[0])/2,cy=(S.near[1]+S.far[1])/2;
+  const xs=C.map(p=>p[0]).concat(S.truth.map(p=>p[0])),ys=C.map(p=>p[1]).concat(S.truth.map(p=>p[1]));
+  const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+  const sc=Math.min((W-2*pad)/(x1-x0||1),(Hh-2*pad)/(y1-y0||1)),ox=W/2-sc*(x0+x1)/2,oy=Hh/2+sc*(y0+y1)/2;
+  const P=p=>[ox+sc*p[0],oy-sc*p[1]],svg=s("svg",{viewBox:`0 0 ${W} ${Hh}`,role:"img","aria-label":"Footprint of the selected product"});
+  svg.append(s("polygon",{points:C.map(p=>P(p).join(",")).join(" "),fill:blue(),"fill-opacity":.09,stroke:col("--text-3"),"stroke-width":1}));
+  const fl=S.flight,lk=S.look,along=C.map(p=>p[0]*fl[0]+p[1]*fl[1]),L=Math.max(...along)-Math.min(...along);
+  const seg=(m,c,w,dash)=>{const a=P([m[0]-fl[0]*L/2,m[1]-fl[1]*L/2]),b=P([m[0]+fl[0]*L/2,m[1]+fl[1]*L/2]);
+    svg.append(s("line",{x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:c,"stroke-width":w,"stroke-dasharray":dash||"none","stroke-linecap":"round"}));};
+  seg(S.near,col("--s3"),2.5);seg(S.far,col("--s2"),2.5);
+  const np=P(S.near),fp=P(S.far);
+  svg.append(s("text",{x:np[0]-8,y:np[1]+4,"text-anchor":"end"},"near range"));svg.append(s("text",{x:fp[0]+8,y:fp[1]+4},"far range"));
+  S.truth.forEach(p=>{const q=P(p);svg.append(s("circle",{cx:q[0],cy:q[1],r:2,fill:col("--text-3"),opacity:.55}));});
+  // iso-dfrac line and marker
+  const m=[cx+(t-0.5)*S.swath_km*lk[0],cy+(t-0.5)*S.swath_km*lk[1]];
+  const a=P([m[0]-fl[0]*L/2,m[1]-fl[1]*L/2]),b=P([m[0]+fl[0]*L/2,m[1]+fl[1]*L/2]);
+  svg.append(s("line",{x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:blue(),"stroke-width":1.5,"stroke-dasharray":"5 4"}));
+  const c0=P([cx-lk[0]*S.swath_km/2,cy-lk[1]*S.swath_km/2]),c1=P([cx+lk[0]*S.swath_km/2,cy+lk[1]*S.swath_km/2]);
+  svg.append(s("line",{x1:c0[0],y1:c0[1],x2:c1[0],y2:c1[1],stroke:blue(),"stroke-width":2,"stroke-linecap":"round"}));
+  const mp=P(m);svg.append(s("circle",{cx:mp[0],cy:mp[1],r:6,fill:blue(),stroke:col("--surface"),"stroke-width":2}));
+  // flight arrow from the centre
+  const f0=P([cx,cy]),f1=[f0[0]+fl[0]*52,f0[1]-fl[1]*52];
+  svg.append(s("line",{x1:f0[0],y1:f0[1],x2:f1[0],y2:f1[1],stroke:col("--text"),"stroke-width":2}));
+  const ang=Math.atan2(f1[1]-f0[1],f1[0]-f0[0]);
+  svg.append(s("path",{d:`M${f1[0]},${f1[1]}l${-9*Math.cos(ang-.45)},${-9*Math.sin(ang-.45)}M${f1[0]},${f1[1]}l${-9*Math.cos(ang+.45)},${-9*Math.sin(ang+.45)}`,stroke:col("--text"),"stroke-width":2,fill:"none"}));
+  svg.append(s("text",{x:f1[0]+(fl[0]>=0?6:-6),y:f1[1]-4,"text-anchor":fl[0]>=0?"start":"end",class:"val"},"flight "+fmt(S.heading,1)+"°"));
+  // north arrow and scale bar
+  svg.append(s("path",{d:"M24,52V22M24,22l-5,9M24,22l5,9",stroke:col("--text-2"),"stroke-width":1.5,fill:"none"}));svg.append(s("text",{x:24,y:16,"text-anchor":"middle"},"N"));
+  const bar=[50,100,200].find(k=>k*sc>60)||200;svg.append(s("line",{x1:pad,x2:pad+bar*sc,y1:Hh-12,y2:Hh-12,stroke:col("--text-2"),"stroke-width":2}));
+  svg.append(s("text",{x:pad+bar*sc+6,y:Hh-8},bar+" km"));
+  el.replaceChildren(svg);
+}
+function drawProfile(S,t){
+  const el=$("#profchart"),W=520,Hh=320,m={l:44,r:12,t:14,b:36},iw=W-m.l-m.r,ih=Hh-m.t-m.b;
+  if(!S.inc_coef){el.replaceChildren(h("div",{class:"note warn"},"No profile for beam "+S.beam+": there is no L1 truth for it, so incidence and elevation are withheld. The heading is still returned."));return;}
+  const ys=[];for(let i=0;i<=40;i++){const x=i/40;ys.push(polyval(S.inc_coef,x),polyval(S.ele_coef,x));}S.truth.forEach(p=>ys.push(p[3],p[4]));
+  const lo=Math.floor(Math.min(...ys)/5)*5,hi=Math.ceil(Math.max(...ys)/5)*5,X=x=>m.l+iw*x,Y=y=>m.t+ih-ih*(y-lo)/(hi-lo||1);
+  const svg=s("svg",{viewBox:`0 0 ${W} ${Hh}`,role:"img","aria-label":"Incidence and elevation against across-track position"});
+  for(let v=lo;v<=hi;v+=(hi-lo>25?10:5)){svg.append(s("line",{x1:m.l,x2:W-m.r,y1:Y(v),y2:Y(v),stroke:col("--grid")}));svg.append(s("text",{x:m.l-6,y:Y(v)+4,"text-anchor":"end"},v+"°"));}
+  [0,.25,.5,.75,1].forEach(v=>svg.append(s("text",{x:X(v),y:Hh-m.b+16,"text-anchor":"middle"},String(v))));
+  svg.append(s("text",{x:m.l+iw/2,y:Hh-4,"text-anchor":"middle",class:"ttl"},"dfrac: near range 0 → far range 1"));
+  S.truth.forEach(p=>{svg.append(s("circle",{cx:X(Math.max(0,Math.min(1,p[2]))),cy:Y(p[3]),r:2,fill:blue(),opacity:.28}));svg.append(s("circle",{cx:X(Math.max(0,Math.min(1,p[2]))),cy:Y(p[4]),r:2,fill:aqua(),opacity:.35}));});
+  const line=(c,color)=>{let d="";for(let i=0;i<=60;i++){const x=i/60;d+=(i?"L":"M")+X(x)+","+Y(polyval(c,x));}svg.append(s("path",{d,stroke:color,"stroke-width":2,fill:"none","stroke-linecap":"round","stroke-linejoin":"round"}));};
+  const i0=polyval(S.inc_coef,0),i1=polyval(S.inc_coef,1);
+  svg.append(s("line",{x1:X(0),y1:Y(i0),x2:X(1),y2:Y(i1),stroke:col("--text-3"),"stroke-width":1.5,"stroke-dasharray":"4 4"}));
+  line(S.inc_coef,blue());line(S.ele_coef,aqua());
+  const a=anglesAt(S,t);
+  svg.append(s("line",{x1:X(t),x2:X(t),y1:m.t,y2:m.t+ih,stroke:col("--text-2"),"stroke-width":1}));
+  [[a.inc,blue()],[a.ele,aqua()]].forEach(([v,c])=>svg.append(s("circle",{cx:X(t),cy:Y(v),r:5.5,fill:c,stroke:col("--surface"),"stroke-width":2})));
+  const hit=s("rect",{x:m.l,y:m.t,width:iw,height:ih,class:"hit",tabindex:0,"aria-label":"Profile at the chosen position"});
+  hit.addEventListener("pointermove",e=>{const r=hit.getBoundingClientRect(),u=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),b=anglesAt(S,u);
+    showTip(e,"dfrac "+fmt(u,2),[{name:"Incidence",color:blue(),value:fmt(b.inc,2)+"°"},{name:"Elevation",color:aqua(),value:fmt(b.ele,2)+"°"}]);});
+  hit.addEventListener("pointerleave",hideTip);svg.append(hit);
+  el.replaceChildren(svg,h("div",{class:"legend"},...[["Incidence",blue(),0],["Elevation",aqua(),0],["Straight line between the edges",col("--text-3"),1]].map(([n,c])=>{const i=h("i",{class:"ln"});i.style.background=c;return h("span",{},i,n);}),
+    h("span",{},S.truth.length?"dots: L1 truth nodes":"")));
+}
+function readout(S,t){
+  const a=anglesAt(S,t),dl=$("#readout");
+  const u=(v,d)=>v==null?"":" ± "+fmt(v,d);
+  dl.replaceChildren(
+    h("dt",{},"Position"),h("dd",{},"dfrac "+fmt(t,3)+" ("+fmt(t*S.swath_km,0)+" km from the near range, of "+fmt(S.swath_km,0)+" km)"),
+    h("dt",{},"Incidence"),h("dd",{},S.inc_coef?h("b",{},fmt(a.inc,2)+"°"):"withheld",S.inc_coef?u(S.unc_inc,2)+"° (held out)":""),
+    h("dt",{},"Elevation"),h("dd",{},S.ele_coef?h("b",{},fmt(a.ele,2)+"°"):"withheld",S.ele_coef?u(S.unc_ele,2)+"° (held out)":""),
+    h("dt",{},"Heading here"),h("dd",{},h("b",{},fmt(a.head,2)+"°"),S.unc_head!=null?" ± "+fmt(S.unc_head,2)+"°":" (not validated)"),
+    h("dt",{},"Product heading"),h("dd",{},fmt(S.heading,2)+"°, offset from the circular-orbit azimuth "+fmt(S.offset,1)+"°"),
+    h("dt",{},"Flags"),h("dd",{},flag({calibrated:S.calibrated,extrapolated:S.extrapolated,validated:S.validated}),S.calibrated?"  "+S.n_products+" truth products for this beam":""));
+  let md=0,mh=0;S.check.forEach(c=>{const b=anglesAt(S,c.t);if(c.incidence!=null)md=Math.max(md,Math.abs(b.inc-c.incidence),Math.abs(b.ele-c.elevation));mh=Math.max(mh,Math.abs(wrap(b.head-c.heading)));});
+  $("#libcheck").textContent="This page recomputes the angles with the same formulas as the library. Against the library at 5 positions across this swath: incidence and elevation agree to "+md.toExponential(1)+"°, heading to "+mh.toExponential(1)+"°.";
+}
+function renderExplorer(){const S=D.samples[+sel.value],t=+rng.value;$("#why").textContent=S.why+(S.crosses_dateline?" (This ring spans ±180°.)":"");
+  drawFootprint(S,t);drawProfile(S,t);readout(S,t);}
+sel.addEventListener("change",renderExplorer);rng.addEventListener("input",renderExplorer);
+
+function drawAll(){drawBeams();drawHeading();drawLopo();drawCoverage();drawS1();renderExplorer();}
+drawAll();
+new MutationObserver(drawAll).observe(root,{attributes:true,attributeFilter:["data-theme"]});
+matchMedia("(prefers-color-scheme:dark)").addEventListener("change",drawAll);
+
+/* ---- nav highlight ---- */
+const links=[...document.querySelectorAll('nav a[href^="#"]')],secs=links.map(a=>$(a.getAttribute("href")));
+if(window.self!==window.top)root.classList.add("framed");   /* embedded in the docs page */
+const spy=()=>{let k=0;secs.forEach((e,i)=>{if(e.getBoundingClientRect().top<120)k=i;});links.forEach((a,i)=>a.classList.toggle("on",i===k));};
+addEventListener("scroll",spy,{passive:true});
+addEventListener("load",spy);   /* a deep link (rcm_dashboard.html#method) lands scrolled: highlight at once */
+})();
+</script>
+</body>
+</html>
