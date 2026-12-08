@@ -310,7 +310,9 @@ than 4 imagettes, the commissioning phase of a satellite.
 
 **RCM** (`scripts/validate_rcm_heading.py`, `scripts/calibrate_rcm_beams.py`; truth: the
 annotation of 1,689 RCM L1 products of RCM-1/2/3 in 39 beams, between -44 and +57 deg of
-latitude, read from `product.xml` only):
+latitude, read from `product.xml` only; the
+[*RCM geometry: method and evaluation*](https://s1-geometry.readthedocs.io/en/latest/rcm.html)
+page walks through the method, the evaluation and the comparison with Sentinel-1):
 
 - **Heading** (|lat| <= 57 deg): the along-track edge of the footprint is within
   **0.066 deg RMSE** (bias +0.003, p95 0.084, max 0.091) of the flight direction at the scene

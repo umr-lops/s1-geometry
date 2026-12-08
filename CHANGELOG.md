@@ -17,6 +17,13 @@ git tags (calendar versioning, `YYYY.MM.DD`).
   `S1Geometry` gains `calibrated` and `extrapolated`, and `estimate_geometry` gains
   `on_outside`.  Calibration and validation scripts: `scripts/build_rcm_l1_truth.py`,
   `calibrate_rcm_beams.py`, `validate_rcm_heading.py`.
+  New docs page *RCM geometry: method and evaluation* (`docs/rcm.rst`) embeds `rcm_dashboard.html`,
+  a self-contained page (method, an interactive footprint explorer, calibration, evaluation,
+  samples, comparison with the Sentinel-1 figures).  `scripts/make_rcm_dashboard.py` renders it
+  into `docs/_extra/`, which Sphinx publishes through `html_extra_path`; every RCM number in it is
+  computed from the shipped code and the validation tables, so it cannot drift.  The page is
+  committed because Read the Docs has none of the input tables: rerun the script when the RCM
+  code, profiles or tables change.
 - `wv_footprint_from_imagettes`: build the time-ordered WV footprint from
   per-imagette geometries (OData `Imagettes`, STAC imagette items), e.g. when
   the product footprint was re-ordered by a GIS union; checked on 15,239 SOBA

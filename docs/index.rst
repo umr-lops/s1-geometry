@@ -14,7 +14,9 @@ footprint polygon of the CDSE catalogue (OData ``Footprint`` /
   0.04° incidence RMSE against 164 ESA L2 OCN products of S1A, S1C and S1D;
 * **RCM (RADARSAT Constellation Mission)**: incidence, elevation and heading from the EODMS
   catalogue footprint, the pass direction and the beam -- 0.07° heading and 0.08° incidence
-  RMSE against 1,689 RCM L1 products, up to 57° of latitude (``mode="RCM"``).
+  RMSE against 1,689 RCM L1 products, up to 57° of latitude (``mode="RCM"``); the
+  :doc:`RCM geometry: method and evaluation <rcm>` walks through the method, the evaluation and
+  the comparison with Sentinel-1.
 
 ::
 
@@ -52,4 +54,5 @@ README).
    methodology
    usage
    certification
+   rcm
    api/s1_geometry

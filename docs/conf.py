@@ -27,5 +27,9 @@ autosummary_generate = True
 
 exclude_patterns = ["_build", "Thumbs.db", ".DS_Store"]
 
+# pre-rendered pages copied as-is to the root of the site (rcm_dashboard.html: built by
+# scripts/make_rcm_dashboard.py from tables that are not in the repository, so it is committed)
+html_extra_path = ["_extra"]
+
 html_theme = "furo"
 html_title = "s1-geometry"
