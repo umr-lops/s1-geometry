@@ -24,7 +24,10 @@ It provides:
   of the satellite distance;
 - the **RCM (RADARSAT Constellation Mission) incidence / elevation / heading**
   from the EODMS catalogue footprint, the pass direction and the beam
-  mnemonic, with per-beam calibrated profiles (see below).
+  mnemonic, with per-beam calibrated profiles (see below);
+- the **RS2 (RADARSAT-2) incidence / elevation / heading** from the EODMS
+  catalogue footprint, the pass direction, the antenna side and the beam
+  (ScanSAR beams only are calibrated, see below).
 
 ## Install
 
@@ -177,6 +180,34 @@ Pass `lon="ref_lon", lat="ref_lat"` to evaluate at a reference point other
 than the footprint centre (`sar_ground_heading` then follows the meridian
 convergence across the swath; `rcm_product_heading` is the footprint's own).
 
+#### RS2 (RADARSAT-2), from the EODMS catalogue
+
+Same inputs as RCM plus the antenna side: `orbitDirection`, `position` (the
+beam) and `lookOrientation` (`Left` on 2.5 % of the catalogue, so near and far
+are not always on the same side). The catalogue `incidenceAngle` is one
+integer per beam (the design far-edge value, about 0.55 deg under the real
+one on ScanSAR) and is **not** used unless asked for.
+
+```python
+geo = estimate_geometry(row.geometry, mode="RS2", beam=row.position,
+                        orbit_direction=row.orbitDirection, look=row.lookOrientation)
+geo.calibrated      # False: the beam has no measured constant (angles are None)
+
+# opt-in estimate for any other beam, flagged and less accurate:
+geo = estimate_geometry(row.geometry, mode="RS2", beam=row.position,
+                        orbit_direction=row.orbitDirection, look=row.lookOrientation,
+                        catalogue_incidence=row.incidenceAngle)
+
+from s1_geometry.table import add_rs2_angle_columns
+df = add_rs2_angle_columns(df)   # geometry / orbitDirection / position / lookOrientation
+# + sar_incidence_angle, sar_elevation_angle, sar_ground_heading, rs2_product_heading,
+#   rs2_heading_offset, rs2_dfrac, rs2_angles_calibrated, rs2_anchor, rs2_n_products,
+#   rs2_extrapolated
+```
+
+`estimate_rs2_angles` returns everything (`RS2Angles`, including `anchor`:
+`"beam"`, `"catalogue"` or `"none"`, and the satellite height used).
+
 ### CLI
 
 ```bash
@@ -186,6 +217,7 @@ s1-geometry angles footprint.geojson --lon 10.5 --lat 36.59 --mode IW
 s1-geometry angles footprint.geojson --lon 10.5 --lat 36.59 --json
 s1-geometry wv "geography'SRID=4326;MULTIPOLYGON (((...)), ...)'" --lon -76.7 --lat -29.3
 s1-geometry rcm footprint.geojson --orbit Ascending --beam SC50MA --lon -10.2 --lat 19.4 --json
+s1-geometry rs2 footprint.geojson --orbit Descending --beam SCWA --look Right --json
 ```
 
 The polygon argument is a GeoJSON file path or an inline JSON string: a
@@ -332,6 +364,29 @@ page walks through the method, the evaluation and the comparison with Sentinel-1
   on a beam with 20+ truth products within 10 deg of its latitude range. A residual
   +0.068 / -0.062 deg ascending / descending heading bias is not explained.
 
+**RS2** (`scripts/validate_rs2_heading.py`, `scripts/calibrate_rs2_beams.py`; truth: the
+annotation of 540 of the 549 RS2 L1 products available locally, matched to a catalogue segment
+through their `imageId` and time overlap; latitudes -51 to +57 deg):
+
+- **Heading**: **0.017 deg RMSE** at the scene centre against the L1 geolocation grid
+  (p95 0.039, max 0.089; the circular-orbit azimuth it replaces is 2.8 deg off), 0.085 deg
+  over every sampled point of the scene including three along-track positions. 13
+  left-looking products: 0.041 deg.
+- **Incidence / elevation**: one measured constant per beam plus a satellite-height model
+  (rmse 0.12 km). SCWA, leave-one-product-out: **0.074 deg incidence, 0.063 deg elevation**
+  (0.06 deg below 15 deg of latitude, 0.12 deg at 45-60 deg). The great-circle cross-track
+  position brought it from 0.121 / 0.101 deg.
+- **Not validated**: every beam but the four ScanSAR ones (SCWA 534 products, SCWB / SCNA /
+  SCNB 2 each, so those three have no leave-one-out figure), which leaves the ~100 other
+  positions (XF0W2, DVWF, XF0W3, OSVN, ...) with no incidence / elevation by default, and
+  anything beyond -51 / +57 deg. The `catalogue_incidence` fallback was fitted on the same four
+  beams (SCWA 0.17 deg RMSE, SCWB 0.33 deg) and is not an independent check.
+
+The
+[*RS2 geometry: method and evaluation*](https://s1-geometry.readthedocs.io/en/latest/rs2.html)
+page has an explorer on real footprints and shows how little of the catalogue (16.7%) sits on a
+beam with a measured constant.
+
 The figures are on different truths and cannot be ranked against the Sentinel-1 ones above
 (ESA L2 OCN for S1; the L1 annotation grid for RCM, on the same archive the RCM profiles were
 calibrated on): read them as orders of magnitude.
@@ -347,6 +402,9 @@ calibrated on): read them as orders of magnitude.
 - [x] WV heading uncertainty (0.4 deg)
 - [x] RCM incidence / elevation / heading from the EODMS footprint (39 calibrated beams)
 - [ ] RCM validation above 57 deg latitude (needs Arctic L1 products)
+- [x] RS2 incidence / elevation / heading from the EODMS footprint (ScanSAR beams calibrated)
+- [ ] RS2 beams other than SCWA / SCWB / SCNA / SCNB, and latitudes beyond -51 / +57 deg
+      (needs more RS2 L1 products)
 
 ## Development
 

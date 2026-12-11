@@ -282,6 +282,26 @@ def test_estimate_geometry_rcm_needs_lon_and_lat_together():
         )
 
 
+def test_left_look_mirrors_the_rcm_footprint():
+    """The new ``look`` option flips near and far; right is the default and unchanged."""
+    ring = make_rcm_ring(10.0, 19.0, 351.8)
+    right, left = rcm_footprint(ring, "Ascending"), rcm_footprint(ring, "Ascending", look="Left")
+    assert right.look_sign == 1.0 and left.look_sign == -1.0
+    assert right.heading_deg == pytest.approx(left.heading_deg, abs=1e-6)
+    h = math.radians(351.8)
+    point = offset_point(10.0, 19.0, 100 * math.cos(h), -100 * math.sin(h))  # right of the track
+    assert right.dfrac(*point) + left.dfrac(*point) == pytest.approx(1.0, abs=1e-6)
+    with pytest.raises(ValueError):
+        rcm_footprint(ring, "Ascending", look="Up")
+
+
+def test_expected_heading_depends_on_the_orbit_inclination():
+    rcm = rcm_expected_heading_deg(30.0, "Ascending")
+    other = rcm_expected_heading_deg(30.0, "Ascending", inclination_deg=98.6)
+    assert rcm != other
+    assert other == pytest.approx(rcm_expected_heading_deg(30.0, "Ascending", 98.6))
+
+
 # --- table ------------------------------------------------------------------------------------
 
 

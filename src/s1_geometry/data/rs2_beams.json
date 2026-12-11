@@ -1,0 +1,75 @@
+{
+ "version": 1,
+ "orbit": {
+  "inclination_deg": 98.6,
+  "height_coefficients_m": [
+   803890.661,
+   -11.397,
+   -8948.808,
+   -9058.085,
+   59.187
+  ],
+  "height_rmse_m": 123.0,
+  "n_products": 540
+ },
+ "beams": {
+  "SCNA": {
+   "eps_far_deg": 34.5116,
+   "n_products": 2,
+   "lat_range": [
+    34.73,
+    43.4
+   ],
+   "rmse_incidence": 0.0503,
+   "rmse_elevation": 0.0432,
+   "bias_incidence": 0.0014,
+   "bias_elevation": 0.0016,
+   "far_incidence_deg": 39.549,
+   "catalogue_incidence": 39.0
+  },
+  "SCNB": {
+   "eps_far_deg": 40.2339,
+   "n_products": 2,
+   "lat_range": [
+    25.47,
+    28.11
+   ],
+   "rmse_incidence": 0.0157,
+   "rmse_elevation": 0.013,
+   "bias_incidence": 0.0005,
+   "bias_elevation": 0.0005,
+   "far_incidence_deg": 46.555,
+   "catalogue_incidence": 46.0
+  },
+  "SCWA": {
+   "eps_far_deg": 42.4863,
+   "n_products": 534,
+   "lat_range": [
+    -53.16,
+    58.96
+   ],
+   "rmse_incidence": 0.0737,
+   "rmse_elevation": 0.0626,
+   "bias_incidence": 0.0011,
+   "bias_elevation": 0.0009,
+   "far_incidence_deg": 49.405,
+   "catalogue_incidence": 49.0,
+   "lopo_rmse_incidence": 0.0738,
+   "lopo_rmse_elevation": 0.0626
+  },
+  "SCWB": {
+   "eps_far_deg": 40.3845,
+   "n_products": 2,
+   "lat_range": [
+    38.96,
+    43.84
+   ],
+   "rmse_incidence": 0.0787,
+   "rmse_elevation": 0.0668,
+   "bias_incidence": 0.0035,
+   "bias_elevation": 0.0034,
+   "far_incidence_deg": 46.722,
+   "catalogue_incidence": 46.0
+  }
+ }
+}

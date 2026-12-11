@@ -1,14 +1,10 @@
 """Tests for the RCM L1 annotation reader of the calibration scripts (scripts/rcm_l1.py)."""
 
-import sys
 from pathlib import Path
 
 import numpy as np
 import pytest
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-
-from rcm_l1 import L1Annotation, geometric_angles, read_annotation, to_ecef  # noqa: E402
+from rcm_l1 import L1Annotation, geometric_angles, read_annotation, to_ecef
 
 ARCHIVE = Path("/legacy/project/cersat/public/provider/csa/satellite/l1/rcm")
 DECREASING = (

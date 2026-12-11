@@ -17,6 +17,11 @@ reference point, from the product footprint only (OData metadata)::
 
     s1-geometry wv "geography'SRID=4326;MULTIPOLYGON (((...)), ...)'" --lon -76.7 --lat -29.3
 
+or the incidence / elevation / heading of a RADARSAT-2 product from its footprint, pass, look side
+and beam position::
+
+    s1-geometry rs2 footprint.geojson --orbit Descending --beam SCWA --look Right
+
 or the incidence / elevation / heading of an RCM (RADARSAT Constellation Mission) product at a
 reference point, from the EODMS footprint, pass direction and beam mnemonic::
 
@@ -38,7 +43,9 @@ from s1_geometry import (
     estimate_geometry,
     estimate_incidence_elevation,
     estimate_rcm_angles,
+    estimate_rs2_angles,
     rcm_footprint,
+    rs2_footprint,
 )
 from s1_geometry.footprint import parse_wkt
 
@@ -171,6 +178,35 @@ def main(argv: list[str] | None = None) -> int:
         "--json", action="store_true", help="print the result as a JSON object",
     )
 
+    rs2 = sub.add_parser(
+        "rs2",
+        help="estimate the RADARSAT-2 incidence / elevation / heading at a reference point",
+    )
+    rs2.add_argument(
+        "polygon",
+        help="RS2 footprint (4 corners): GeoJSON Polygon file path or inline JSON, or WKT POLYGON "
+             "(the EODMS catalogue geometry)",
+    )
+    rs2.add_argument(
+        "--orbit", choices=("Ascending", "Descending"), required=True,
+        help="pass direction (the catalogue orbitDirection)",
+    )
+    rs2.add_argument("--beam", required=True, help="beam mnemonic (the catalogue position)")
+    rs2.add_argument(
+        "--look", choices=("Right", "Left"), default="Right",
+        help="antenna side (the catalogue lookOrientation; default Right)",
+    )
+    rs2.add_argument(
+        "--catalogue-incidence", type=float, default=None,
+        help="the catalogue incidenceAngle, used for a beam without a calibrated constant "
+             "(an estimate flagged as such, see the docs)",
+    )
+    rs2.add_argument("--lon", type=float, default=None,
+                     help="reference longitude in degrees (default: the footprint centre)")
+    rs2.add_argument("--lat", type=float, default=None,
+                     help="reference latitude in degrees (default: the footprint centre)")
+    rs2.add_argument("--json", action="store_true", help="print the result as a JSON object")
+
     args = parser.parse_args(argv)
 
     if args.command == "heading":
@@ -280,6 +316,48 @@ def main(argv: list[str] | None = None) -> int:
             "incidence_uncertainty_deg": result.incidence_uncertainty_deg,
             "elevation_uncertainty_deg": result.elevation_uncertainty_deg,
             "calibrated": result.calibrated,
+            "n_products": result.n_products,
+            "extrapolated": result.extrapolated,
+        }
+        if args.json:
+            print(json.dumps(
+                {k: (None if isinstance(v, float) and v != v else v) for k, v in fields.items()},
+                indent=2))
+        else:
+            for name, value in fields.items():
+                print(f"{name}: {value:.3f}" if isinstance(value, float) else f"{name}: {value}")
+    elif args.command == "rs2":
+        if (args.lon is None) != (args.lat is None):
+            parser.error("--lon and --lat must be given together")
+        try:
+            polygon = _load_polygon(args.polygon)
+            lon, lat = args.lon, args.lat
+            if lon is None:
+                fp = rs2_footprint(polygon, args.orbit, args.look)
+                lat, lon = fp.lat0, fp.lon0
+            result = estimate_rs2_angles(
+                polygon, lon, lat, args.orbit, args.beam, args.look,
+                catalogue_incidence=args.catalogue_incidence)
+        except (OSError, ValueError, json.JSONDecodeError) as error:
+            parser.error(f"cannot estimate the RS2 angles: {error}")
+        fields = {
+            "beam": result.beam,
+            "orbit_direction": result.orbit_direction,
+            "look": result.look,
+            "ref_lon": result.ref_lon,
+            "ref_lat": result.ref_lat,
+            "dfrac": result.dfrac,
+            "swath_km": result.swath_km,
+            "incidence_deg": result.incidence_deg,
+            "elevation_deg": result.elevation_deg,
+            "heading_deg": result.heading_deg,
+            "heading_product_deg": result.heading_product_deg,
+            "heading_uncertainty_deg": result.heading_uncertainty_deg,
+            "heading_validated": result.heading_validated,
+            "incidence_uncertainty_deg": result.incidence_uncertainty_deg,
+            "elevation_uncertainty_deg": result.elevation_uncertainty_deg,
+            "calibrated": result.calibrated,
+            "anchor": result.anchor,
             "n_products": result.n_products,
             "extrapolated": result.extrapolated,
         }
