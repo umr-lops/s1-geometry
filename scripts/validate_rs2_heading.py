@@ -20,17 +20,14 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import sys
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 from pyproj import Geod
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-
-from s1_geometry.rcm import rcm_expected_heading_deg  # noqa: E402
-from s1_geometry.rs2 import RS2_ORBIT_INCLINATION_DEG, rs2_footprint  # noqa: E402
+from s1_geometry.rcm import rcm_expected_heading_deg
+from s1_geometry.rs2 import RS2_ORBIT_INCLINATION_DEG, rs2_footprint
 
 GEOD = Geod(ellps="WGS84")
 

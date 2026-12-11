@@ -21,15 +21,12 @@ from __future__ import annotations
 
 import argparse
 import json
-import sys
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-
-from s1_geometry.rs2 import (  # noqa: E402
+from s1_geometry.rs2 import (
     RS2_ORBIT_INCLINATION_DEG,
     _argument_of_latitude,
     _profile,

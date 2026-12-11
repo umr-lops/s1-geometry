@@ -329,10 +329,12 @@ df = add_rs2_angle_columns(df)   # a whole EODMS table</code></pre></div>
   </div>
   <div class="card"><h3>Reproduce</h3>
 <pre><code>pixi run python scripts/audit_rs2_catalogue.py
-pixi run python scripts/build_rs2_l1_truth.py ../data/rs2_l1_truth.parquet --inventory ../data/rs2_l1_products.txt
-pixi run python scripts/calibrate_rs2_beams.py ../data/rs2_l1_truth.parquet src/s1_geometry/data/rs2_beams.json \
-    --dump-residuals ../data/rs2_lopo_residuals.parquet
-pixi run python scripts/validate_rs2_heading.py ../data/rs2_l1_truth.parquet ../data/rs2_heading_validation.parquet
+pixi run python scripts/build_rs2_l1_truth.py ../data/rs2_l1_truth.parquet ../data/rs2_l1_truth_products.parquet \
+    --inventory ../data/rs2_l1_products.txt
+pixi run python scripts/calibrate_rs2_beams.py ../data/rs2_l1_truth.parquet ../data/rs2_l1_truth_products.parquet \
+    src/s1_geometry/data/rs2_beams.json --dump-residuals ../data/rs2_lopo_residuals.parquet
+pixi run python scripts/validate_rs2_heading.py ../data/rs2_l1_truth.parquet ../data/rs2_l1_truth_products.parquet \
+    ../data/rs2_heading_validation.parquet
 pixi run python scripts/make_rs2_dashboard.py            # this page</code></pre>
     <p class="small">Code: <code>src/s1_geometry/rs2.py</code>. Constants: <code>src/s1_geometry/data/rs2_beams.json</code>.
     Docs: <a target="_top" href="https://s1-geometry.readthedocs.io/en/latest/usage.html">usage</a>, <a target="_top" href="https://s1-geometry.readthedocs.io/en/latest/certification.html">certification</a>, <a target="_top" href="https://s1-geometry.readthedocs.io/en/latest/methodology.html">how it works</a>.</p></div>

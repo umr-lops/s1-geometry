@@ -443,9 +443,9 @@ Reproduce (RS2, on the HPC with the local RS2 L1 archive and the EODMS daily Par
 .. code-block:: bash
 
    python scripts/audit_rs2_catalogue.py
-   python scripts/build_rs2_l1_truth.py truth.parquet --inventory rs2_l1_products.txt
-   python scripts/calibrate_rs2_beams.py truth.parquet src/s1_geometry/data/rs2_beams.json
-   python scripts/validate_rs2_heading.py truth.parquet heading_validation.parquet
+   python scripts/build_rs2_l1_truth.py nodes.parquet products.parquet --inventory rs2_l1_products.txt
+   python scripts/calibrate_rs2_beams.py nodes.parquet products.parquet src/s1_geometry/data/rs2_beams.json
+   python scripts/validate_rs2_heading.py nodes.parquet products.parquet heading_validation.parquet
 
 Reproduce
 ---------

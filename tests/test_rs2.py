@@ -354,3 +354,18 @@ def test_cli_rs2_needs_lon_and_lat_together():
     with pytest.raises(SystemExit) as exc:
         main(args)
     assert exc.value.code == 2
+
+
+def test_cli_rs2_look_side_is_honoured(capsys):
+    """--look flips near and far: the same point reads a different incidence and dfrac."""
+    h = math.radians(ASC_HEADING)
+    lon, lat = offset_point(10.0, 19.0, 150 * math.cos(h), -150 * math.sin(h))  # right of the track
+    args = ["rs2", _polygon_json(ring()), "--orbit", "Ascending", "--beam", "SCWA", "--json"]
+    args += ["--lon", str(lon), "--lat", str(lat)]
+    out = {}
+    for look in ("Right", "Left"):
+        assert main([*args, "--look", look]) == 0
+        out[look] = json.loads(capsys.readouterr().out)
+        assert out[look]["look"] == look
+    assert out["Right"]["dfrac"] + out["Left"]["dfrac"] == pytest.approx(1.0, abs=1e-3)
+    assert out["Right"]["incidence_deg"] > out["Left"]["incidence_deg"]
