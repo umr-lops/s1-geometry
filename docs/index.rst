@@ -16,7 +16,10 @@ footprint polygon of the CDSE catalogue (OData ``Footprint`` /
   catalogue footprint, the pass direction and the beam -- 0.07° heading and 0.08° incidence
   RMSE against 1,689 RCM L1 products, up to 57° of latitude (``mode="RCM"``); the
   :doc:`RCM geometry: method and evaluation <rcm>` walks through the method, the evaluation and
-  the comparison with Sentinel-1.
+  the comparison with Sentinel-1;
+* **RS2 (RADARSAT-2)**: the same from the EODMS catalogue footprint, the pass direction, the
+  antenna side and the beam -- 0.02° heading RMSE and 0.07° incidence RMSE against 540 RS2 L1
+  products, for the ScanSAR beams only (``mode="RS2"``).
 
 ::
 
@@ -32,6 +35,7 @@ footprint polygon of the CDSE catalogue (OData ``Footprint`` /
    s1-geometry angles footprint.geojson --lon 10.5 --lat 36.59 --mode IW
    s1-geometry wv "<OData Footprint WKT>" --lon -76.7 --lat -29.3
    s1-geometry rcm footprint.geojson --orbit Ascending --beam SC50MA
+   s1-geometry rs2 footprint.geojson --orbit Descending --beam SCWA
 
 .. image:: _static/figures/method_geometry.png
    :class: only-light

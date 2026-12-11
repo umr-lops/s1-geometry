@@ -131,14 +131,25 @@ def _orbit_key(orbit_direction: str) -> str:
     return key
 
 
-def rcm_expected_heading_deg(lat: float, orbit_direction: str) -> float:
+def _look_sign(look: str) -> float:
+    """+1 for a right-looking radar (RCM, most of RADARSAT-2), -1 for a left-looking one."""
+    key = str(look).strip().lower()
+    if key not in ("right", "left"):
+        raise ValueError(f"look orientation must be 'Right' or 'Left', got {look!r}")
+    return 1.0 if key == "right" else -1.0
+
+
+def rcm_expected_heading_deg(
+    lat: float, orbit_direction: str, inclination_deg: float = RCM_ORBIT_INCLINATION_DEG
+) -> float:
     """Circular-orbit ground-track azimuth (deg, clockwise from north) at ``lat``.
 
     The yardstick of :attr:`RCMFootprint.heading_offset_deg`.  Inside the validated range it is
     itself ~3 deg off (RMSE against the L1 grid), so the offset is not an error estimate.
+    ``inclination_deg`` is the orbit's (RCM by default; RADARSAT-2 passes its own).
     """
     key = _orbit_key(orbit_direction)
-    ratio = math.cos(math.radians(RCM_ORBIT_INCLINATION_DEG)) / max(
+    ratio = math.cos(math.radians(inclination_deg)) / max(
         math.cos(math.radians(lat)), 1e-6)
     az = math.degrees(math.asin(max(-1.0, min(1.0, ratio))))
     return (az if key == ASCENDING else 180.0 - az) % 360.0
@@ -167,7 +178,8 @@ class RCMFootprint:
     ``frame`` converts lon/lat to the local km frame; ``near_mid`` / ``far_mid`` are the midpoints
     of the near and far range lines (the two edges parallel to the flight) in that frame;
     ``flight`` and ``look`` are unit (east, north) vectors, ``look`` being 90 deg clockwise of
-    ``flight`` (the radar looks right).
+    ``flight`` for a right-looking radar (RCM, and RADARSAT-2 unless ``look_sign`` is -1) and 90
+    deg counter-clockwise for a left-looking one.
 
     ``heading_deg`` is the footprint's own heading; :meth:`heading_at` gives it at a point.
     ``heading_offset_deg`` is the footprint heading minus the circular-orbit azimuth at the
@@ -184,6 +196,7 @@ class RCMFootprint:
     heading_deg: float
     heading_offset_deg: float
     ascending: bool = True
+    look_sign: float = 1.0
 
     def dfrac(self, lon, lat):
         """Across-track position, 0 on the near range line and 1 on the far one.
@@ -222,15 +235,29 @@ class RCMFootprint:
         Points outside the swath are extrapolated linearly; callers that want ``NaN`` there test
         :meth:`dfrac` first, as :func:`estimate_rcm_angles` does.
         """
-        x_km = (self.dfrac(lon, lat) - 0.5) * self.swath_km
+        # distance to the right of the centre line: along ``look`` for a right-looking radar,
+        # against it for a left-looking one
+        x_km = self.look_sign * (self.dfrac(lon, lat) - 0.5) * self.swath_km
         lat0 = max(min(self.frame.lat0, 89.0), -89.0)
         turn = np.degrees(x_km / _EARTH_RADIUS_KM * math.tan(math.radians(lat0)))
         return (self.heading_deg + (turn if self.ascending else -turn)) % 360.0
 
 
-def rcm_footprint(geom, orbit_direction: str) -> RCMFootprint:
-    """Range lines, flight direction and heading of a footprint given the pass direction."""
+def rcm_footprint(
+    geom,
+    orbit_direction: str,
+    *,
+    look: str = "right",
+    inclination_deg: float = RCM_ORBIT_INCLINATION_DEG,
+) -> RCMFootprint:
+    """Range lines, flight direction and heading of a footprint given the pass direction.
+
+    ``look`` is the antenna side (``"Right"`` / ``"Left"``, the catalogue ``lookOrientation``):
+    it decides which of the two range lines is near.  ``inclination_deg`` only picks the
+    along-track edge family (see :data:`RCM_ORBIT_INCLINATION_DEG`).
+    """
     ascending = _orbit_key(orbit_direction) == ASCENDING
+    look_sign = _look_sign(look)
     corners = _rcm_corners(geom)
     lat0 = float(corners[:, 1].mean())
     lon0 = float(_unwrap_lon(corners[:, 0], corners[0, 0]).mean())
@@ -243,7 +270,7 @@ def rcm_footprint(geom, orbit_direction: str) -> RCMFootprint:
         ((e[0] - e[2]) / 2.0, ((p[0] + p[1]) / 2.0, (p[2] + p[3]) / 2.0)),
         ((e[1] - e[3]) / 2.0, ((p[1] + p[2]) / 2.0, (p[3] + p[0]) / 2.0)),
     )
-    expected_az = rcm_expected_heading_deg(lat0, orbit_direction)
+    expected_az = rcm_expected_heading_deg(lat0, orbit_direction, inclination_deg)
     az = math.radians(expected_az)
     expected = np.array([math.sin(az), math.cos(az)])
 
@@ -254,14 +281,15 @@ def rcm_footprint(geom, orbit_direction: str) -> RCMFootprint:
     flight = direction / np.linalg.norm(direction)
     if flight @ expected < 0:
         flight = -flight
-    look = np.array([flight[1], -flight[0]])
-    near, far = (mid_a, mid_b) if mid_a @ look <= mid_b @ look else (mid_b, mid_a)
-    swath = float((far - near) @ look)
+    look_vec = look_sign * np.array([flight[1], -flight[0]])
+    near, far = (mid_a, mid_b) if mid_a @ look_vec <= mid_b @ look_vec else (mid_b, mid_a)
+    swath = float((far - near) @ look_vec)
     if swath <= 0.0:
         raise ValueError("degenerate footprint: zero across-track width")
     heading = math.degrees(math.atan2(flight[0], flight[1])) % 360.0
     offset = (heading - expected_az + 180.0) % 360.0 - 180.0
-    return RCMFootprint(frame, p, near, far, flight, look, swath, heading, offset, ascending)
+    return RCMFootprint(
+        frame, p, near, far, flight, look_vec, swath, heading, offset, ascending, look_sign)
 
 
 # --- angles at a reference point -------------------------------------------------------------

@@ -330,6 +330,57 @@ Limits:
 * The Sentinel-1 figures above (ESA L2 OCN) and these (L1 annotation, the archive the
   profiles were fitted on) are different truths: compare orders of magnitude, not ranks.
 
+RS2 (RADARSAT-2)
+----------------
+
+Truth is the annotation of the 549 RS2 L1 products on the local archive (547 readable, 540
+matched to a catalogue segment through ``imageId`` and the overlap of the zero-Doppler line
+times): the tie-point grid, the state vectors and the annotated near / far incidence of
+``product.xml`` (``scripts/build_rs2_l1_truth.py``).  Checks on the reader itself: geometric
+incidence at the product edges against the annotated near / far incidence 0.001 degrees mean
+(max 0.016), satellite height against the annotation +0.006 km (sd 0.064).  The products are
+541 SCWA, and two each of SCWB, SCNA and SCNB, between -51 and +57 degrees of latitude; 13 are
+left-looking.
+
+.. list-table:: Footprint heading against the L1 geolocation grid (``scripts/validate_rs2_heading.py``)
+   :header-rows: 1
+
+   * - Quantity
+     - RMSE (deg)
+   * - Footprint heading at the scene centre (bias -0.001, p95 0.039, max 0.089)
+     - 0.017
+   * - Circular-orbit azimuth
+     - 2.79
+   * - ``heading_at`` at the range pixels of the middle chord
+     - 0.028
+   * - Every sampled point, three along-track positions (p95 0.119, max 0.313)
+     - 0.085
+   * - The 13 left-looking products, scene centre
+     - 0.041
+
+Incidence and elevation, SCWA (534 products), leave-one-product-out: **0.074 degrees incidence
+and 0.063 degrees elevation RMSE**, the same as in-sample (0.074 / 0.063) and as a run with the
+true satellite height (0.074 / 0.063), so the one-constant model is not overfitted.  By absolute
+latitude: 0.059 degrees (<15), 0.070 (15-30), 0.096 (30-45), 0.120 (45-60); ascending 0.0735 and
+descending 0.0740.  A flat cross-track coordinate gave 0.121 / 0.101 degrees.
+
+Through the public API on 5,937 mid-line points: SCNA 0.031, SCNB 0.007, SCWA 0.054, SCWB 0.045
+degrees incidence RMSE (calibrated); with the catalogue fallback SCNA 0.057, SCNB 0.041,
+SCWA 0.173 (bias +0.156) and SCWB 0.332 (bias -0.322).
+
+Limits:
+
+* Only the four ScanSAR beams have a constant; SCWA is 534 of the 540 products, so SCWB, SCNA and
+  SCNB rest on two products each and have no leave-one-out figure.  The roughly 100 other
+  beams (the largest uncovered: XF0W2, DVWF, XF0W3, OSVN, S5) return no incidence / elevation
+  by default and are **not validated** in any mode.
+* The catalogue fallback is not independent: its 0.55 degrees offset was derived from the same
+  four beams.
+* Nothing is validated beyond -51 and +57 degrees of latitude; only 3 products lie at 50-60
+  degrees.
+* The height harmonic was fitted on all products; the leave-one-product-out excludes only the
+  beam constant.
+
 SM (stripmap)
 -------------
 

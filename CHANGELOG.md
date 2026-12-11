@@ -5,6 +5,24 @@ git tags (calendar versioning, `YYYY.MM.DD`).
 
 ## Unreleased
 
+- RS2 (RADARSAT-2): `estimate_geometry(..., mode="RS2", beam=..., orbit_direction=..., look=...)`,
+  `estimate_rs2_angles`, `rs2_footprint`, `add_rs2_angle_columns` and the `s1-geometry rs2`
+  command give the incidence, elevation and heading from the EODMS catalogue footprint.  The
+  pass direction, the antenna side (`lookOrientation`, 2.5 % of the catalogue is left-looking)
+  and the beam (`position`) are inputs.  The cross-track position and the heading are measured
+  on the unit sphere (great-circle frame from the ring corners), because a flat local frame
+  leaves 0.10-0.25 deg at the ends of a 520 km scene.  Incidence / elevation use the
+  satellite-height harmonic of the argument of latitude plus one measured constant per beam
+  (`data/rs2_beams.json`).  Against 540 L1 products: heading 0.017 deg RMSE at the scene centre
+  (0.085 deg over every sampled point); SCWA incidence / elevation 0.074 / 0.063 deg
+  leave-one-product-out.  **Only ScanSAR beams (SCWA, SCWB, SCNA, SCNB) have truth**, 534 of the
+  540 products are SCWA, and nothing is validated beyond -51 / +57 deg of latitude; every other
+  beam returns no incidence / elevation unless `catalogue_incidence` is passed, which gives an
+  estimate flagged `anchor="catalogue"`, `calibrated=False`, 0.3 deg uncertainty (its offset was
+  derived from the same four beams, so it is not an independent check).  `rcm_footprint` gains
+  `look` and `inclination_deg`, `RCMFootprint` gains `look_sign` (defaults unchanged).
+  Scripts: `audit_rs2_catalogue.py`, `build_rs2_l1_truth.py` (+ `rs2_l1.py`),
+  `calibrate_rs2_beams.py`, `validate_rs2_heading.py`.
 - RCM (RADARSAT Constellation Mission): `estimate_geometry(..., mode="RCM", beam=...,
   orbit_direction=...)`, `estimate_rcm_angles`, `rcm_footprint` (`RCMFootprint.heading_at`),
   `add_rcm_angle_columns` and the `s1-geometry rcm` command give the incidence, elevation and

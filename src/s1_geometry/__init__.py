@@ -11,7 +11,7 @@ distance from the metadata-only orbit model (see :mod:`s1_geometry.orbit`):
 everything runs from the CDSE OData metadata, no orbit file or SAR data.  The same
 footprint-only idea is available for the **RADARSAT Constellation Mission** (RCM): incidence,
 elevation and heading from the EODMS catalogue footprint, pass direction and beam (see
-:mod:`s1_geometry.rcm`).
+:mod:`s1_geometry.rcm`), and for **RADARSAT-2** (see :mod:`s1_geometry.rs2`).
 """
 
 from importlib.metadata import PackageNotFoundError, version
@@ -65,6 +65,15 @@ from s1_geometry.rcm import (
     rcm_expected_heading_deg,
     rcm_footprint,
 )
+from s1_geometry.rs2 import (
+    RS2_HEADING_UNCERTAINTY_DEG,
+    RS2Angles,
+    RS2Footprint,
+    estimate_rs2_angles,
+    load_rs2_beams,
+    rs2_footprint,
+    rs2_satellite_height_m,
+)
 from s1_geometry.wv import (
     WV_THETA_DOC,
     S1WVAngles,
@@ -93,6 +102,9 @@ __all__ = [
     "RCMFootprint",
     "RCM_HEADING_UNCERTAINTY_DEG",
     "RCM_HEADING_VALIDATED_LAT_DEG",
+    "RS2Angles",
+    "RS2Footprint",
+    "RS2_HEADING_UNCERTAINTY_DEG",
     "S1Angles",
     "S1Geometry",
     "S1WVAngles",
@@ -107,10 +119,12 @@ __all__ = [
     "estimate_geometry",
     "estimate_incidence_elevation",
     "estimate_rcm_angles",
+    "estimate_rs2_angles",
     "angle_uncertainty_deg",
     "estimate_wv_angles",
     "heading_from_lat",
     "load_rcm_profiles",
+    "load_rs2_beams",
     "load_sar_polygons",
     "merge_antimeridian_splits",
     "orbit_direction_from_ring",
@@ -119,6 +133,8 @@ __all__ = [
     "polygon_index_for_point",
     "rcm_expected_heading_deg",
     "rcm_footprint",
+    "rs2_footprint",
+    "rs2_satellite_height_m",
     "ring_to_geojson",
     "sar_elevation_angle",
     "sar_ground_heading",

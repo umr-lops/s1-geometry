@@ -21,6 +21,7 @@ from s1_geometry.footprint import (
 )
 from s1_geometry.heading import heading_from_lat, sar_ground_heading_uncertainty
 from s1_geometry.rcm import estimate_rcm_angles, rcm_footprint
+from s1_geometry.rs2 import estimate_rs2_angles, rs2_footprint
 from s1_geometry.wv import WV_HEADING_UNCERTAINTY_DEG, estimate_wv_angles
 
 
@@ -41,19 +42,21 @@ class S1Geometry:
         Latitude- and hemisphere-dependent heading uncertainty (deg); users
         decide instead of rejecting high-latitude acquisitions.
     mode:
-        Imaging mode (``"IW"``, ``"EW"``, ``"SM"``, ``"WV"`` or ``"RCM"``) when the
+        Imaging mode (``"IW"``, ``"EW"``, ``"SM"``, ``"WV"``, ``"RCM"`` or ``"RS2"``) when the
         incidence / elevation angles were estimated, otherwise ``None``.  For
         ``"RCM"`` (RADARSAT Constellation Mission, see :mod:`s1_geometry.rcm`) the
         heading is the RCM footprint heading at the reference point, its uncertainty
         is ``NaN`` above 57 deg of latitude (not validated) and :attr:`beam` is the
-        catalogue ``beamMnemonic``.  For
+        catalogue ``beamMnemonic``.  ``"RS2"`` (RADARSAT-2, see :mod:`s1_geometry.rs2`) is the
+        same with the catalogue ``position`` as beam and the antenna side as an input.  For
         ``"WV"`` the heading is the WV track model of :mod:`s1_geometry.wv`
         (not the IW latitude polynomial) and its uncertainty is
         :data:`~s1_geometry.wv.WV_HEADING_UNCERTAINTY_DEG` (0.4 deg, the
         p95 error of the worst product of the S1A / S1C / S1D validation).
     beam:
         SM beam (``"S1".."S6"``) when :attr:`mode` is ``"SM"``, the RCM
-        ``beamMnemonic`` (e.g. ``"SC50MA"``) when it is ``"RCM"``, otherwise
+        ``beamMnemonic`` (e.g. ``"SC50MA"``) when it is ``"RCM"``, the RS2 ``position`` (e.g.
+        ``"SCWA"``) when it is ``"RS2"``, otherwise
         ``None``.  The SM chain is spec-based and not validated against ESA
         L2 data (no SM L2 products in the archive).
     incidence_deg:
@@ -82,8 +85,8 @@ class S1Geometry:
         leave-one-product-out RMSE of the beam (``NaN`` for a beam with fewer
         than 5 truth products); ``None`` otherwise.
     calibrated, extrapolated:
-        RCM only: whether the beam has a calibrated profile (the angles are
-        ``None`` otherwise) and whether the point lies more than 10 deg of
+        RCM / RS2: whether the beam is calibrated (the angles are ``None`` otherwise, for RS2
+        unless ``catalogue_incidence`` was given) and whether the point lies more than 10 deg of
         latitude outside the calibration data of that beam.
     """
 
@@ -138,6 +141,42 @@ def _estimate_rcm_geometry(sar_polygon, ref_lon, ref_lat, beam, orbit_direction,
     )
 
 
+def _estimate_rs2_geometry(
+    sar_polygon, ref_lon, ref_lat, beam, orbit_direction, look, catalogue_incidence, on_outside
+):
+    """The RS2 branch of :func:`estimate_geometry` (one reference point)."""
+    if beam is None or orbit_direction is None:
+        raise ValueError(
+            "mode='RS2' needs beam (the catalogue position) and orbit_direction "
+            "(the catalogue orbitDirection)")
+    if (ref_lon is None) != (ref_lat is None):
+        raise ValueError("ref_lon and ref_lat must be given together")
+    look = "Right" if look is None else look
+    if ref_lon is None:  # the footprint centre
+        fp = rs2_footprint(sar_polygon, orbit_direction, look)
+        ref_lat, ref_lon = fp.lat0, fp.lon0
+    res = estimate_rs2_angles(sar_polygon, ref_lon, ref_lat, orbit_direction, beam, look,
+                              catalogue_incidence=catalogue_incidence, on_outside=on_outside)
+
+    def none_if_nan(value: float) -> float | None:
+        return None if math.isnan(value) else value
+
+    return S1Geometry(
+        orbit_direction=str(orbit_direction).strip().lower(),
+        ref_lat=float(ref_lat),
+        heading_deg=res.heading_deg,
+        heading_uncertainty_deg=res.heading_uncertainty_deg,
+        mode="RS2",
+        beam=res.beam,
+        incidence_deg=none_if_nan(res.incidence_deg),
+        elevation_deg=none_if_nan(res.elevation_deg),
+        incidence_uncertainty_deg=res.incidence_uncertainty_deg,
+        elevation_uncertainty_deg=res.elevation_uncertainty_deg,
+        calibrated=res.calibrated,
+        extrapolated=res.extrapolated,
+    )
+
+
 def _estimate_wv_geometry(sar_polygon, ref_lon, ref_lat, r_s_km, orbit_direction):
     """The WV branch of :func:`estimate_geometry` (one reference point)."""
     if ref_lon is None or ref_lat is None:
@@ -172,6 +211,8 @@ def estimate_geometry(
     orbit_direction: str | None = None,
     coarse: bool = False,
     on_outside: str = "raise",
+    look: str | None = None,
+    catalogue_incidence: float | None = None,
 ) -> S1Geometry:
     """Estimate the geometric quantities of a Sentinel-1 acquisition.
 
@@ -187,7 +228,7 @@ def estimate_geometry(
         Reference latitude (deg) at which the heading is evaluated. Defaults
         to the mean latitude of the 4 footprint vertices.
     mode:
-        Imaging mode, ``"IW"``, ``"EW"``, ``"SM"``, ``"WV"`` or ``"RCM"``.  When given,
+        Imaging mode, ``"IW"``, ``"EW"``, ``"SM"``, ``"WV"``, ``"RCM"`` or ``"RS2"``.  When given,
         the incidence and elevation angles are estimated at the reference
         point; for IW / EW / SM the heading fields remain the IW model (a
         documented extrapolation for EW / SM), for WV they come from the WV
@@ -212,8 +253,13 @@ def estimate_geometry(
         :func:`~s1_geometry.orbit.satellite_radius_km`).  ``mode="RCM"``: the
         pass direction (``"Ascending"`` / ``"Descending"``, the catalogue
         ``orbitDirection``) is required and is never guessed from the ring.
+    look, catalogue_incidence:
+        ``mode="RS2"`` only: the antenna side (the catalogue ``lookOrientation``, ``"Right"`` by
+        default; RADARSAT-2 also looks left) and, optionally, the catalogue ``incidenceAngle``
+        standing in for a beam that has no constant of its own (flagged ``calibrated=False``,
+        see :func:`~s1_geometry.rs2.estimate_rs2_angles`).  ``beam`` is the catalogue ``position``.
     on_outside:
-        ``mode="RCM"`` only: ``"raise"`` (default) or ``"nan"`` for a reference
+        ``mode="RCM"`` / ``"RS2"`` only: ``"raise"`` (default) or ``"nan"`` for a reference
         point outside the footprint (the heading is then NaN and the angles
         ``None``).
 
@@ -227,6 +273,10 @@ def estimate_geometry(
     """
     if mode is not None and str(mode).upper() == "WV":
         return _estimate_wv_geometry(sar_polygon, ref_lon, ref_lat, r_s_km, orbit_direction)
+    if mode is not None and str(mode).upper() == "RS2":
+        return _estimate_rs2_geometry(
+            sar_polygon, ref_lon, ref_lat, beam, orbit_direction, look, catalogue_incidence,
+            on_outside)
     if mode is not None and str(mode).upper() == "RCM":
         return _estimate_rcm_geometry(
             sar_polygon, ref_lon, ref_lat, beam, orbit_direction, on_outside)

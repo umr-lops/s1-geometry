@@ -27,6 +27,6 @@ s1-geometry = { path = ".", editable = true }
 [tasks]
 test = "pytest"
 lint = "ruff check ."
-format-check = "ruff format --check scripts/*rcm*.py tests/test_rcm.py tests/test_rcm_l1.py tests/rcm_rings.py"
+format-check = "ruff format --check scripts/*rcm*.py scripts/*rs2*.py src/s1_geometry/rs2.py tests/test_rcm.py tests/test_rcm_l1.py tests/test_rs2.py tests/test_rs2_l1.py tests/rcm_rings.py"
 docs = "sphinx-build -b html -W -q docs docs/_build/html"   # same as the Docs workflow
 check = { depends-on = ["lint", "test"] }

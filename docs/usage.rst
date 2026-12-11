@@ -177,6 +177,43 @@ The profiles are in ``s1_geometry/data/rcm_beam_profiles.json`` (``load_rcm_prof
 refitted from the L1 archive with ``scripts/build_rcm_l1_truth.py`` and
 ``scripts/calibrate_rcm_beams.py``.
 
+RS2 (RADARSAT-2) from the EODMS catalogue
+-----------------------------------------
+
+Like RCM, with the antenna side as a third input (``lookOrientation``; 2.5 % of the catalogue
+is left-looking and near / far swap) and the beam taken from ``position``:
+
+.. code-block:: python
+
+   from s1_geometry import estimate_geometry, estimate_rs2_angles
+
+   geo = estimate_geometry(row.geometry, mode="RS2", beam=row.position,
+                           orbit_direction=row.orbitDirection, look=row.lookOrientation)
+   angles = estimate_rs2_angles(row.geometry, ref_lon, ref_lat, "Descending", "SCWA", "Right")
+
+* Only the ScanSAR beams SCWA, SCWB, SCNA and SCNB have a measured constant
+  (``s1_geometry/data/rs2_beams.json``, ``load_rs2_beams``).  Any other beam gives ``None``
+  (NaN in ``RS2Angles``) incidence and elevation, ``calibrated=False`` and ``anchor="none"``;
+  the heading is still returned.
+* ``catalogue_incidence=row.incidenceAngle`` is an explicit, opt-in estimate for those beams: the
+  far-edge incidence is the catalogue integer plus 0.55 degrees.  The result carries
+  ``anchor="catalogue"``, ``calibrated=False`` and a 0.3 degrees uncertainty.
+* ``extrapolated`` is True beyond 10 degrees of the beam's calibrated latitude range
+  (-51 to +57 degrees for the ScanSAR beams as a whole).
+
+.. code-block:: python
+
+   from s1_geometry.table import add_rs2_angle_columns
+
+   df = add_rs2_angle_columns(df)                         # geometry, orbitDirection, position,
+                                                          # lookOrientation
+   df = add_rs2_angle_columns(df, catalogue_fallback=True)  # opt in for the other beams
+
+adds ``sar_incidence_angle``, ``sar_elevation_angle``, ``sar_ground_heading``,
+``rs2_product_heading``, ``rs2_heading_offset``, ``rs2_dfrac``, ``rs2_angles_calibrated``,
+``rs2_anchor``, ``rs2_n_products`` and ``rs2_extrapolated``.  The constants are refitted from the
+L1 archive with ``scripts/build_rs2_l1_truth.py`` and ``scripts/calibrate_rs2_beams.py``.
+
 CLI
 ---
 
@@ -188,6 +225,7 @@ CLI
    s1-geometry angles footprint.geojson --lon 10.5 --lat 36.59 --mode SM --beam S3 --json
    s1-geometry wv "geography'SRID=4326;MULTIPOLYGON (((...)), ...)'" --lon -76.7 --lat -29.3
    s1-geometry rcm footprint.geojson --orbit Ascending --beam SC50MA --lon -10.2 --lat 19.4 --json
+   s1-geometry rs2 footprint.geojson --orbit Descending --beam SCWA --look Right --json
 
 The polygon argument is a file path or an inline string: a GeoJSON Polygon
 or MultiPolygon object, a GeoJSON Feature, a bare ring of [lon, lat]
