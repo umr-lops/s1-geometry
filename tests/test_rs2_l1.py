@@ -1,14 +1,10 @@
 """Tests for the RS2 L1 annotation reader of the calibration scripts (scripts/rs2_l1.py)."""
 
-import sys
 from pathlib import Path
 
 import numpy as np
 import pytest
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-
-from rs2_l1 import geometric_angles, read_annotation, to_ecef  # noqa: E402
+from rs2_l1 import geometric_angles, read_annotation, to_ecef
 
 PRODUCT = Path(
     "/legacy/project/cersat/public/cache/project/sarwing/data/RS2/L1/HV/2025/228/"
