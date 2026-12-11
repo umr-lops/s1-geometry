@@ -23,6 +23,12 @@ git tags (calendar versioning, `YYYY.MM.DD`).
   `look` and `inclination_deg`, `RCMFootprint` gains `look_sign` (defaults unchanged).
   Scripts: `audit_rs2_catalogue.py`, `build_rs2_l1_truth.py` (+ `rs2_l1.py`),
   `calibrate_rs2_beams.py`, `validate_rs2_heading.py`.
+  New docs page *RS2 geometry: method and evaluation* (`docs/rs2.rst`) embeds `rs2_dashboard.html`:
+  the method, an explorer on real footprints (left-looking, Arctic, across the dateline, a beam
+  without a constant), the calibration and its reader checks, heading and incidence evaluation,
+  the flagged catalogue estimate, and a coverage section showing that only 16.7% of the catalogue
+  is on a beam with a measured constant.  `scripts/make_rs2_dashboard.py` renders it into
+  `docs/_extra/` from the shipped code and the RS2 tables (committed, like the RCM one).
 - RCM (RADARSAT Constellation Mission): `estimate_geometry(..., mode="RCM", beam=...,
   orbit_direction=...)`, `estimate_rcm_angles`, `rcm_footprint` (`RCMFootprint.heading_at`),
   `add_rcm_angle_columns` and the `s1-geometry rcm` command give the incidence, elevation and

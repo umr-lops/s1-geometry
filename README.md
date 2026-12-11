@@ -382,6 +382,11 @@ through their `imageId` and time overlap; latitudes -51 to +57 deg):
   anything beyond -51 / +57 deg. The `catalogue_incidence` fallback was fitted on the same four
   beams (SCWA 0.17 deg RMSE, SCWB 0.33 deg) and is not an independent check.
 
+The
+[*RS2 geometry: method and evaluation*](https://s1-geometry.readthedocs.io/en/latest/rs2.html)
+page has an explorer on real footprints and shows how little of the catalogue (16.7%) sits on a
+beam with a measured constant.
+
 The figures are on different truths and cannot be ranked against the Sentinel-1 ones above
 (ESA L2 OCN for S1; the L1 annotation grid for RCM, on the same archive the RCM profiles were
 calibrated on): read them as orders of magnitude.

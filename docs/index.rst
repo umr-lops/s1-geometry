@@ -19,7 +19,9 @@ footprint polygon of the CDSE catalogue (OData ``Footprint`` /
   the comparison with Sentinel-1;
 * **RS2 (RADARSAT-2)**: the same from the EODMS catalogue footprint, the pass direction, the
   antenna side and the beam -- 0.02° heading RMSE and 0.07° incidence RMSE against 540 RS2 L1
-  products, for the ScanSAR beams only (``mode="RS2"``).
+  products, for the ScanSAR beams only (``mode="RS2"``); the
+  :doc:`RS2 geometry: method and evaluation <rs2>` page shows the method, the evaluation and
+  what part of the catalogue is covered.
 
 ::
 
@@ -59,4 +61,5 @@ README).
    usage
    certification
    rcm
+   rs2
    api/s1_geometry
