@@ -52,7 +52,7 @@ packages = ["src/s1_geometry"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src"]
+pythonpath = ["src", "scripts"]
 addopts = "-q"
 
 [tool.ruff]

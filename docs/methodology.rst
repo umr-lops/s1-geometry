@@ -413,6 +413,40 @@ Reproduce (RCM, on the HPC with the CSA L1 archive and the EODMS daily Parquets)
    python scripts/calibrate_rcm_beams.py truth.parquet src/s1_geometry/data/rcm_beam_profiles.json
    python scripts/validate_rcm_heading.py truth.parquet heading_validation.parquet
 
+RS2 (RADARSAT-2)
+----------------
+
+The RS2 catalogue holds acquisition segments (~75 s, ~520 km for ScanSAR Wide), each a 4-corner
+footprint with ``orbitDirection``, ``lookOrientation`` and the beam ``position``.  The RCM
+approach (a profile per beam) would need truth for every beam, and only ScanSAR products exist
+locally, so the model is physical with a single measured constant per beam:
+
+#. **Cross-track position on the sphere.**  A flat local frame bends the range lines of a 520 km
+   scene by ~1 km, which is 0.10-0.25 degrees of incidence at the scene ends.  The corners are
+   put on the unit sphere (dateline-safe), the pole of the great-circle frame is the cross
+   product of the midpoints of the two short edges, and the across-track coordinate is the angle
+   from it.  The width in arc agrees with the flat width to 0.12 %.  The left-looking side swaps
+   near and far.
+#. **Heading.**  The direction of the small circles around that pole, ``pole x point``: one
+   formula for both the across-swath and the along-scene turn.
+#. **Incidence and elevation.**  Local-sphere geometry from the satellite height ``h(u)``, a
+   harmonic of the argument of latitude ``u`` (inclination 98.6 degrees, rmse 0.12 km), and the
+   far-edge elevation of the beam (``eps_far_deg``, 42.49 degrees for SCWA), with the near edge
+   following from the footprint's width.  The exact ellipsoid scores the same as the sphere.
+
+The catalogue ``incidenceAngle`` is the design far-edge incidence rounded to an integer; the
+measured far edge is 0.4-0.7 degrees above it on the four ScanSAR beams, which is where the
+opt-in ``catalogue_incidence`` estimate comes from.
+
+Reproduce (RS2, on the HPC with the local RS2 L1 archive and the EODMS daily Parquets):
+
+.. code-block:: bash
+
+   python scripts/audit_rs2_catalogue.py
+   python scripts/build_rs2_l1_truth.py nodes.parquet products.parquet --inventory rs2_l1_products.txt
+   python scripts/calibrate_rs2_beams.py nodes.parquet products.parquet src/s1_geometry/data/rs2_beams.json
+   python scripts/validate_rs2_heading.py nodes.parquet products.parquet heading_validation.parquet
+
 Reproduce
 ---------
 

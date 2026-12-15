@@ -1,0 +1,701 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RS2 geometry: method and evaluation</title>
+<style>
+:root{
+  color-scheme:light;
+  --bg:#f6f6f6; --surface:#ffffff; --surface-2:#f0f0f0; --line:#e2e2e2; --grid:#ececec;
+  --text:#191919; --text-2:#666666; --text-3:#8a8a8a;
+  --s1:#257de0; --s2:#f47230; --s3:#00b894; --s7:#6a4ce2;
+  --good:#006c10; --warn:#9a6700; --crit:#b3261e; --focus:#257de0;
+}
+@media (prefers-color-scheme:dark){
+  :root:where(:not([data-theme="light"])){
+    color-scheme:dark;
+    --bg:#101010; --surface:#191919; --surface-2:#232323; --line:#333333; --grid:#2a2a2a;
+    --text:#efefef; --text-2:#9c9c9c; --text-3:#7d7d7d;
+    --s1:#338ced; --s2:#e76624; --s3:#00a888; --s7:#9887ef;
+    --good:#0aac23; --warn:#fbb315; --crit:#eb6263; --focus:#338ced;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#101010; --surface:#191919; --surface-2:#232323; --line:#333333; --grid:#2a2a2a;
+  --text:#efefef; --text-2:#9c9c9c; --text-3:#7d7d7d;
+  --s1:#338ced; --s2:#e76624; --s3:#00a888; --s7:#9887ef;
+  --good:#0aac23; --warn:#fbb315; --crit:#eb6263; --focus:#338ced;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:64px;scrollbar-color:var(--text-3) var(--bg)}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--s1)}
+code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.88em}
+code{background:var(--surface-2);padding:.08em .35em;border-radius:4px}
+pre{background:var(--surface-2);padding:12px 14px;border-radius:8px;overflow:auto;line-height:1.45;margin:8px 0}
+pre code{background:none;padding:0}
+nav{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(6px);
+  border-bottom:1px solid var(--line);display:flex;gap:4px;align-items:center;padding:8px 16px;overflow-x:auto;
+  scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav a{color:var(--text-2);text-decoration:none;padding:5px 10px;border-radius:6px;white-space:nowrap;font-size:13.5px}
+nav a:hover{background:var(--surface-2);color:var(--text)}
+nav a.home{color:var(--text);font-weight:600}
+html.framed nav a.home,html.framed #theme{display:none}   /* the docs page drives the theme */
+nav a.on{background:var(--surface-2);color:var(--text);font-weight:600}
+nav .sp{flex:1}
+button{font:inherit;color:var(--text);background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:4px 10px;cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+main{max-width:1120px;margin:0 auto;padding:24px 16px 72px}
+header.hero{padding:28px 0 8px}
+h1{font-size:30px;line-height:1.2;margin:0 0 8px;letter-spacing:-.01em}
+h2{font-size:22px;margin:0 0 4px;letter-spacing:-.005em}
+h3{font-size:16px;margin:22px 0 6px}
+.lede{color:var(--text-2);font-size:16.5px;max-width:78ch;margin:0}
+.meta{color:var(--text-3);font-size:12.5px;margin-top:10px}
+section{margin-top:40px}
+section>.sub{color:var(--text-2);margin:0 0 14px;max-width:80ch}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:12px 0}
+.card>h3:first-child{margin-top:0}
+.grid{display:grid;gap:12px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(430px,1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:10px;margin-top:18px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.kpi .l{color:var(--text-2);font-size:12.5px}
+.kpi .v{font-size:27px;font-weight:650;letter-spacing:-.01em;line-height:1.2;margin:2px 0}
+.kpi .n{color:var(--text-3);font-size:12px}
+.steps{counter-reset:s;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:12px 0}
+.step{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;position:relative}
+.step:before{counter-increment:s;content:counter(s);display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;
+  background:var(--s1);color:#fff;font-size:12px;font-weight:700;margin-bottom:6px}
+.step b{display:block;margin-bottom:2px}
+.step p{margin:0;color:var(--text-2);font-size:13.5px}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:stretch;margin:10px 0}
+.flow .b{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13.5px;flex:1 1 150px}
+.flow .b b{display:block;font-size:17px}
+.flow .a{align-self:center;color:var(--text-3);font-size:18px}
+table{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--text-2);font-weight:600;font-size:12.5px;background:var(--surface)}
+.scroll th{position:sticky;top:0;z-index:1}
+td.n,th.n{text-align:right}
+.scroll{max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+details{margin-top:8px}
+summary{cursor:pointer;color:var(--text-2);font-size:13px}
+.note{border-left:3px solid var(--s1);background:var(--surface-2);padding:8px 12px;border-radius:0 8px 8px 0;margin:10px 0;font-size:14px}
+.note.warn{border-color:var(--warn)}
+.note.bad{border-color:var(--crit)}
+.pill{display:inline-flex;gap:4px;align-items:center;font-size:12px;padding:1px 8px;border-radius:999px;border:1px solid var(--line);white-space:nowrap}
+.pill.ok{color:var(--good)} .pill.wa{color:var(--warn)} .pill.no{color:var(--crit)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--text-2);margin:2px 0 6px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:5px}
+.legend i.ln{height:3px;border-radius:2px;vertical-align:4px;width:16px}
+.chart{position:relative;width:100%}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart text{font:11.5px system-ui,sans-serif;fill:var(--text-2)}
+.chart .val{fill:var(--text);font-weight:600}
+.chart .ttl{font-size:12px;fill:var(--text-2)}
+.chart .hit{fill:transparent}
+.chart .hit:hover,.chart .hit:focus{fill:color-mix(in srgb,var(--text) 6%,transparent)}
+.tip{position:fixed;z-index:50;pointer-events:none;background:var(--surface);border:1px solid var(--line);border-radius:8px;
+  box-shadow:0 4px 18px rgba(0,0,0,.18);padding:8px 10px;font-size:12.5px;min-width:130px;opacity:0;transition:opacity .08s}
+.tip .h{color:var(--text-2);margin-bottom:3px}
+.tip .r{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.tip .r span:first-child{display:flex;gap:6px;align-items:center;color:var(--text-2)}
+.tip .r b{font-variant-numeric:tabular-nums}
+.tip i{display:inline-block;width:12px;height:3px;border-radius:2px}
+.explorer{display:grid;grid-template-columns:minmax(300px,1.15fr) minmax(300px,1fr);gap:14px}
+@media(max-width:820px){.explorer{grid-template-columns:1fr}}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-bottom:10px}
+.ctrl label{font-size:13px;color:var(--text-2);display:flex;gap:8px;align-items:center}
+select{font:inherit;background:var(--surface-2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:4px 8px;max-width:100%}
+input[type=range]{width:min(320px,70vw);accent-color:var(--s1)}
+.readout{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;font-size:14px;margin:6px 0}
+.readout dt{color:var(--text-2)} .readout dd{margin:0;font-variant-numeric:tabular-nums}
+.readout dd b{font-size:17px}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:10px 0}
+.kv div{background:var(--surface-2);border-radius:8px;padding:8px 10px}
+.kv b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.kv span{color:var(--text-2);font-size:12.5px}
+footer{margin-top:48px;color:var(--text-3);font-size:12.5px;border-top:1px solid var(--line);padding-top:14px}
+.cmp td:first-child{font-weight:600;width:22%}
+.small{font-size:12.5px;color:var(--text-2)}
+</style>
+</head>
+<body>
+<nav id="nav" aria-label="Sections">
+  <a class="home" target="_top" href="https://s1-geometry.readthedocs.io/en/latest/rs2.html">&larr; s1-geometry docs</a><a href="#problem">Problem</a><a href="#method">How it works</a><a href="#calibration">Calibration</a>
+  <a href="#evaluation">Evaluation</a><a href="#coverage">Coverage</a><a href="#samples">Samples</a><a href="#limits">Limits</a>
+  <span class="sp"></span><button id="theme" type="button" aria-label="Toggle light and dark theme">Theme</button>
+</nav>
+<main>
+<header class="hero">
+  <h1>RS2 geometry: incidence, elevation and heading from the catalogue footprint</h1>
+  <p class="lede">What was built in <code>s1-geometry</code> for RADARSAT-2, how it works, how it was calibrated and evaluated, which part of the
+  catalogue it actually covers, and a few real examples. Every number below is computed from the data tables and the shipped code, not typed in.</p>
+  <p class="meta">Generated <span data-k="meta.generated"></span> from commit <code data-k="meta.commit"></code>
+  &middot; sample day <span data-k="meta.day"></span> &middot; <code>scripts/make_rs2_dashboard.py</code></p>
+  <div class="kpis" id="kpis"></div>
+  <div class="note warn" style="margin-top:16px"><b>Read the coverage before the accuracy.</b> The accuracy figures are for the ScanSAR beams only, and
+  <span data-k="lopo.overall.products" data-int></span> of the <span data-k="meta.matched" data-int></span> truth products are one beam (SCWA).
+  Only <b data-k="catalogue.calibrated_share" data-pct data-d="1"></b> of the catalogue is on a beam with a measured constant; the rest gets a heading and no incidence or elevation unless you ask for the flagged estimate (<a href="#coverage">section 5</a>).</div>
+</header>
+
+<!-- 1 -->
+<section id="problem">
+  <h2>1. The problem</h2>
+  <p class="sub">An RS2 entry in the EODMS catalogue is an acquisition <em>segment</em> (about 75 s, up to ~520 km for ScanSAR Wide), not an L1 product. It carries a 4-corner footprint and little else about the viewing geometry. The goal: heading, incidence and elevation at a point of the segment, with no SAR data and no orbit file.</p>
+  <div class="grid g2">
+    <div class="card">
+      <h3>What the catalogue gives</h3>
+      <table>
+        <tr><th>Field</th><th>Used?</th><th>Why</th></tr>
+        <tr><td><code>geometry</code></td><td><span class="pill ok">&#10003; used</span></td><td>4-corner footprint (WKB bytes), always a closed ring</td></tr>
+        <tr><td><code>orbitDirection</code></td><td><span class="pill ok">&#10003; input</span></td><td>Always present; never guessed from the ring</td></tr>
+        <tr><td><code>lookOrientation</code></td><td><span class="pill ok">&#10003; input</span></td><td>Unlike RCM, RS2 can look <b>left</b>: <span data-k="catalogue.left_share" data-pct data-d="1"></span> of entries, and 53% of beam S5. Near and far swap</td></tr>
+        <tr><td><code>position</code></td><td><span class="pill ok">&#10003; input</span></td><td>The beam mnemonic (<span data-k="catalogue.positions_total" data-int></span> values): selects the beam constant</td></tr>
+        <tr><td><code>incidenceAngle</code></td><td><span class="pill wa">&#9888; opt-in only</span></td><td>One integer per beam: the design far-edge incidence, see the next card</td></tr>
+        <tr><td>satellite distance, per-point angles</td><td><span class="pill no">&#10007; absent</span></td><td>Hence the calibration on L1 truth</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <h3>The catalogue integer against the measured far edge</h3>
+      <p class="small" style="margin:0 0 6px">The four beams with L1 truth. The integer sits 0.4&ndash;0.7&deg; under the real far-edge incidence and is rounded, which is why it is only a fallback.</p>
+      <div class="scroll" id="t_label"></div>
+      <h3>What the audit of the whole catalogue found</h3>
+      <div class="kv">
+        <div><b data-k="catalogue.total" data-int></b><span>entries audited, <span data-k="catalogue.span.0"></span> to <span data-k="catalogue.span.1"></span></span></div>
+        <div><b data-k="catalogue.clockwise" data-int></b><span>clockwise rings: vertex order is not reliable</span></div>
+        <div><b data-k="catalogue.dateline" data-int></b><span>footprints cross &plusmn;180&deg;</span></div>
+        <div><b data-k="catalogue.left" data-int></b><span>are left-looking</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="note">Sentinel-1 gets its geometry by inverting the satellite distance from the footprint width, and the RCM method uses per-beam profiles. The RS2 method sits in between: a <b>physical model</b> (satellite height from the orbit, a sphere) with <b>one measured constant per beam</b>, because the only truth available is ScanSAR.</div>
+</section>
+
+<!-- 2 -->
+<section id="method">
+  <h2>2. How it works</h2>
+  <p class="sub">Five steps, all from the four corners, the pass direction, the look side and the beam. Try it below on real footprints.</p>
+  <div class="steps">
+    <div class="step"><b>Corners on the sphere</b><p>Each corner becomes a unit vector, so a ring across &plusmn;180&deg; or near a pole is an ordinary ring: no unwrapping, no local flat frame.</p></div>
+    <div class="step"><b>Range lines and the pole</b><p>The along-track edge family is the one closest to the circular-orbit azimuth (inclination <span data-k="meta.constants.inclination" data-d="1"></span>&deg;). The pole is the cross product of the midpoints of the two short edges.</p></div>
+    <div class="step"><b>Cross-track position</b><p><code>dfrac</code> is the angle from that pole, 0 on the near range line, 1 on the far one. A left-looking antenna swaps the two.</p></div>
+    <div class="step"><b>Heading</b><p>The direction of the small circles around the pole. One formula covers the turn across the swath and along the 520 km scene.</p></div>
+    <div class="step"><b>Incidence and elevation</b><p>Local-sphere geometry from the satellite height (a harmonic of the argument of latitude) and one far-edge elevation per beam.</p></div>
+  </div>
+  <div class="note" id="flatnote"></div>
+
+  <div class="card">
+    <h3>Explorer</h3>
+    <div class="ctrl">
+      <label>Footprint <select id="sample"></select></label>
+      <label>Across-track position <input id="dfrac" type="range" min="0" max="1" step="0.005" value="0.5" aria-label="Across-track position dfrac"></label>
+    </div>
+    <p class="small" id="why" style="margin:0 0 8px"></p>
+    <div class="explorer">
+      <div><div class="chart" id="fpchart"></div></div>
+      <div>
+        <div class="chart" id="profchart"></div>
+        <dl class="readout" id="readout"></dl>
+        <p class="small" id="libcheck"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 3 -->
+<section id="calibration">
+  <h2>3. Calibration: where the constants come from</h2>
+  <p class="sub">The L1 archive on the local mount holds <span data-k="meta.archive_listing" data-int></span> RS2 products. Only <code>product.xml</code> is read (about 90 KB each): the tie-point grid, the state vectors, the antenna pointing and the beam. Each product is matched to a catalogue segment through its <code>imageId</code> and the overlap of its zero-Doppler line times.</p>
+  <div class="flow" id="flow"></div>
+  <div class="grid g2">
+    <div class="card"><h3>Does the reader reproduce the product?</h3>
+      <div class="kv" id="kv_reader"></div>
+      <p class="small">Checked on every matched product before anything was fitted. The ring's range lines also match the L1 near and far edges to 0.3&plusmn;0.75 km, and the L1 grid nodes lie inside the ring.</p></div>
+    <div class="card"><h3>One constant per beam</h3>
+      <p class="small" style="margin:0 0 6px"><code>eps_far</code> is the far-edge elevation. The beams with two products have a fit but no held-out figure.</p>
+      <div class="scroll" id="t_beams"></div></div>
+  </div>
+  <div class="card"><h3>Satellite height against latitude</h3>
+    <p class="small" style="margin:0 0 6px">Mean height of the truth nodes in 5&deg; bins (dots, at least 20 nodes) and the model (line): a harmonic of the argument of latitude, with no pass term. RMSE over all <span data-k="height.nodes" data-int></span> nodes: <b data-k="height.rmse_km" data-d="3"></b> km.</p>
+    <div class="legend" id="lg_h"></div><div class="chart" id="c_height"></div></div>
+</section>
+
+<!-- 4 -->
+<section id="evaluation">
+  <h2>4. Evaluation</h2>
+  <p class="sub">Heading is scored against the L1 geolocation grid. Incidence and elevation are scored <em>leave-one-product-out</em>: each SCWA product is predicted with the beam constant fitted without it.</p>
+
+  <h3>4.1 Heading</h3>
+  <div class="kv" id="kv_head"></div>
+  <div class="grid g2">
+    <div class="card"><h3>Error of the footprint heading, per product</h3>
+      <p class="small" style="margin:0 0 6px">Footprint heading minus the flight direction at the scene centre (degrees). The circular-orbit azimuth it replaces has an RMSE of <b data-k="heading.overall.yardstick_rmse" data-d="1"></b>&deg;.</p>
+      <div class="chart" id="c_hist"></div></div>
+    <div class="card"><h3>By latitude</h3>
+      <p class="small" style="margin:0 0 6px">RMSE in degrees: at the scene centre, at the range pixels of the middle chord, and over every sampled point (three along-track positions).</p>
+      <div class="legend" id="lg_hlat"></div><div class="chart" id="c_hlat"></div></div>
+  </div>
+  <details class="card"><summary>Table view: heading by latitude, pass and look side</summary><div class="scroll" id="t_head"></div></details>
+
+  <h3>4.2 Incidence and elevation</h3>
+  <div class="kv" id="kv_inc"></div>
+  <div class="grid g2">
+    <div class="card"><h3>By latitude</h3><div class="legend" id="lg_lat"></div><div class="chart" id="c_lat"></div></div>
+    <div class="card"><h3>By position across the swath</h3><div class="legend" id="lg_pos"></div><div class="chart" id="c_pos"></div></div>
+  </div>
+  <details class="card"><summary>Table view: held-out error by latitude, swath position and pass</summary><div class="scroll" id="t_lopo"></div></details>
+
+  <h3>4.3 The flagged catalogue estimate</h3>
+  <div class="card">
+    <p class="small" style="margin:0 0 6px">The public estimator on the middle line of every matched product, with the measured constant (<code>anchor="beam"</code>) and with the beam constant removed and only the catalogue integer given (<code>anchor="catalogue"</code>, far edge = integer + <span data-k="meta.constants.far_edge_offset" data-d="2"></span>&deg;). RMSE of incidence against the L1 truth, degrees.</p>
+    <div class="legend" id="lg_anchor"></div><div class="chart" id="c_anchor"></div>
+    <div class="note bad"><b>This is not a validation.</b> The offset was derived from these same four beams, so the catalogue column is scored on the data that set it. It shows how far the flagged estimate sits from the measured one; on a beam never seen it could be worse. That is why it is opt-in, flagged <code>calibrated=False</code> and carries a <span data-k="meta.constants.anchor_uncertainty" data-d="1"></span>&deg; uncertainty.</div>
+  </div>
+</section>
+
+<!-- 5 -->
+<section id="coverage">
+  <h2>5. Coverage: what is and is not validated</h2>
+  <p class="sub">The truth is ScanSAR Wide. The catalogue is mostly something else.</p>
+  <div class="kv" id="kv_cov"></div>
+  <div class="grid g2">
+    <div class="card"><h3>The busiest beams</h3>
+      <p class="small" style="margin:0 0 6px">Entries per beam position (top 18 of <span data-k="catalogue.positions_total" data-int></span>). Blue: the beam has a measured constant. Orange: it has none, so incidence and elevation are withheld.</p>
+      <div class="legend" id="lg_pos2"></div><div class="chart" id="c_positions"></div></div>
+    <div class="card"><h3>By latitude</h3>
+      <p class="small" style="margin:0 0 6px">Share of the catalogue in each |latitude| band, the share of that band on a beam with a measured constant, and the share on a well-measured one (20+ products) within 10&deg; of its latitude range.</p>
+      <div class="legend" id="lg_cov"></div><div class="chart" id="c_cov"></div></div>
+  </div>
+  <p class="small">Largest beams with no constant: <span id="uncov"></span>.</p>
+</section>
+
+<!-- 6 -->
+<section id="samples">
+  <h2>6. Samples</h2>
+  <p class="sub">The same code on a real catalogue day: <span data-k="day.rows" data-int></span> entries of <span data-k="meta.day"></span>, run through <code>add_rs2_angle_columns</code>.</p>
+  <div class="kv" id="kv_day"></div>
+  <div class="card"><h3>The busiest beam positions of the day</h3><div class="scroll" id="t_day"></div></div>
+  <div class="grid g2">
+    <div class="card"><h3>Python</h3>
+<pre><code>from s1_geometry import estimate_geometry
+from s1_geometry.table import add_rs2_angle_columns
+
+geo = estimate_geometry(row.geometry, mode="RS2",
+                        beam=row.position,
+                        orbit_direction=row.orbitDirection,
+                        look=row.lookOrientation)
+geo.incidence_deg, geo.elevation_deg, geo.heading_deg
+geo.calibrated      # False: no constant for the beam
+
+# opt in to the flagged estimate for the other beams
+geo = estimate_geometry(..., catalogue_incidence=row.incidenceAngle)
+
+df = add_rs2_angle_columns(df)   # a whole EODMS table</code></pre></div>
+    <div class="card"><h3>Command line</h3>
+<pre><code>s1-geometry rs2 footprint.geojson \
+    --orbit Descending --beam SCWA --look Right \
+    --lon -10.2 --lat 19.4 --json</code></pre>
+      <p class="small">Output columns of the table helper: <code>sar_incidence_angle</code>, <code>sar_elevation_angle</code>, <code>sar_ground_heading</code>,
+      <code>rs2_product_heading</code>, <code>rs2_heading_offset</code>, <code>rs2_dfrac</code>, <code>rs2_angles_calibrated</code>, <code>rs2_anchor</code>,
+      <code>rs2_n_products</code>, <code>rs2_extrapolated</code>.</p></div>
+  </div>
+</section>
+
+<!-- 7 -->
+<section id="limits">
+  <h2>7. Limits, next steps and how to reproduce</h2>
+  <div class="grid g2">
+    <div class="card"><h3>Limits</h3>
+      <ul>
+        <li>Only the ScanSAR beams SCWA, SCWB, SCNA and SCNB have a constant. SCWA is <span data-k="lopo.overall.products" data-int></span> of the <span data-k="meta.matched" data-int></span> products; the other three have two each and no held-out figure.</li>
+        <li>The other positions are <b>not validated in any mode</b>: they return no incidence or elevation, or the flagged estimate if asked.</li>
+        <li>Nothing is validated beyond <span data-k="meta.constants.validated_lat.0" data-int></span>&deg; and +<span data-k="meta.constants.validated_lat.1" data-int></span>&deg;; only a handful of products lie at 45&ndash;60&deg;. There <code>extrapolated</code> is true and <code>heading_validated</code> false.</li>
+        <li>The height harmonic was fitted on all products. The leave-one-product-out removes only the beam constant, so the held-out figure is not a full out-of-sample score.</li>
+        <li>The catalogue estimate was derived from the same four beams (section 4.3).</li>
+      </ul></div>
+    <div class="card"><h3>Next steps</h3>
+      <ul>
+        <li>RS2 L1 products of the large uncovered beams (XF0W2, DVWF, XF0W3, OSVN, S5) to give them a constant of their own.</li>
+        <li>Products above 57&deg; and below &minus;51&deg;: a large share of the catalogue is Arctic.</li>
+        <li>More than two products for SCWB, SCNA and SCNB, so they get a held-out figure.</li>
+        <li>The great-circle cross-track coordinate and heading are worth testing on the RCM method; that has not been done.</li>
+      </ul></div>
+  </div>
+  <div class="card"><h3>Reproduce</h3>
+<pre><code>pixi run python scripts/audit_rs2_catalogue.py
+pixi run python scripts/build_rs2_l1_truth.py ../data/rs2_l1_truth.parquet ../data/rs2_l1_truth_products.parquet \
+    --inventory ../data/rs2_l1_products.txt
+pixi run python scripts/calibrate_rs2_beams.py ../data/rs2_l1_truth.parquet ../data/rs2_l1_truth_products.parquet \
+    src/s1_geometry/data/rs2_beams.json --dump-residuals ../data/rs2_lopo_residuals.parquet
+pixi run python scripts/validate_rs2_heading.py ../data/rs2_l1_truth.parquet ../data/rs2_l1_truth_products.parquet \
+    ../data/rs2_heading_validation.parquet
+pixi run python scripts/make_rs2_dashboard.py            # this page</code></pre>
+    <p class="small">Code: <code>src/s1_geometry/rs2.py</code>. Constants: <code>src/s1_geometry/data/rs2_beams.json</code>.
+    Docs: <a target="_top" href="https://s1-geometry.readthedocs.io/en/latest/usage.html">usage</a>, <a target="_top" href="https://s1-geometry.readthedocs.io/en/latest/certification.html">certification</a>, <a target="_top" href="https://s1-geometry.readthedocs.io/en/latest/methodology.html">how it works</a>.</p></div>
+</section>
+<footer>Generated by <code>scripts/make_rs2_dashboard.py</code> on <span data-k="meta.generated"></span> (commit <span data-k="meta.commit"></span>). Self-contained: no network, no external files.</footer>
+</main>
+<div class="tip" id="tip" role="status"></div>
+
+<script>
+const D={"meta":{"generated":"2026-12-11","commit":"83a226d","day":"2026-12-01","archive_listing":549,"readable":547,"truth_products":547,"truth_nodes":67281,"matched":540,"left_products":13,"flat_frame":{"incidence":0.121,"elevation":0.101},"beams_calibrated":4,"reader":{"edge_incidence_mean_abs":0.00245,"edge_incidence_max":0.01573,"sat_height_bias_km":0.00615,"sat_height_sd_km":0.0642,"overlap_median":0.98989},"constants":{"dfrac_tolerance":0.02,"extrapolation_margin":10.0,"validated_lat":[-51.0,57.0],"heading_uncertainty":0.15,"far_edge_offset":0.55,"anchor_uncertainty":0.3,"inclination":98.6}},"heading":{"by_lat":[{"band":"0\u201315","n":84,"footprint":0.01462,"yardstick":3.02308,"point":0.0295,"cells":0.07151},{"band":"15\u201330","n":368,"footprint":0.01738,"yardstick":2.74428,"point":0.02505,"cells":0.08127},{"band":"30\u201345","n":79,"footprint":0.01714,"yardstick":2.38093,"point":0.03925,"cells":0.10732},{"band":"45\u201360","n":9,"footprint":0.01683,"yardstick":4.90146,"point":0.01775,"cells":0.11268}],"by_group":[{"group":"pass: Ascending","n":245,"bias":0.00592,"rmse":0.01774,"cells":0.08554},{"group":"pass: Descending","n":295,"bias":-0.00707,"rmse":0.01623,"cells":0.0842},{"group":"look: Left","n":13,"bias":-0.01856,"rmse":0.04063,"cells":0.02761},{"group":"look: Right","n":527,"bias":-0.00075,"rmse":0.01591,"cells":0.08574}],"hist":{"edges":[-0.1,-0.09,-0.08,-0.07,-0.06,-0.05,-0.04,-0.03,-0.02,-0.01,0.0,0.01,0.02,0.03,0.04,0.05,0.06,0.07,0.08,0.09,0.1],"counts":[0,2,2,4,3,5,9,13,56,164,203,53,13,3,6,1,1,1,1,0]},"overall":{"n":540,"bias":-0.00118,"rmse":0.01693,"p95":0.03926,"max":0.08863,"yardstick_rmse":2.78992,"point":0.02817,"cells":0.08481,"cells_max":0.31288,"left":13,"left_rmse":0.04063,"beams":["SCNA","SCNB","SCWA","SCWB"]}},"lopo":{"by_lat":[{"band":"0\u201315","nodes":10014,"products":149,"incidence":0.05877,"elevation":0.04987,"bias":0.02645},{"band":"15\u201330","nodes":45267,"products":448,"incidence":0.06999,"elevation":0.05939,"bias":0.00499},{"band":"30\u201345","nodes":9391,"products":109,"incidence":0.09605,"elevation":0.08168,"bias":-0.04087},{"band":"45\u201360","nodes":1010,"products":11,"incidence":0.12026,"elevation":0.1022,"bias":-0.03695}],"by_pos":[{"position":"0\u20130.2 (near)","incidence":0.09129,"elevation":0.07967},{"position":"0.2\u20130.4","incidence":0.08127,"elevation":0.06983},{"position":"0.4\u20130.6","incidence":0.07108,"elevation":0.05988},{"position":"0.6\u20130.8","incidence":0.06225,"elevation":0.05118},{"position":"0.8\u20131 (far)","incidence":0.05541,"elevation":0.04422}],"by_group":[{"group":"Ascending","nodes":29643,"incidence":0.0735,"elevation":0.06234,"bias":0.02738},{"group":"Descending","nodes":36039,"incidence":0.07401,"elevation":0.0629,"bias":-0.02059}],"by_beam":[{"beam":"SCNA","products":2,"lat_min":34.73,"lat_max":43.4,"eps_far":34.5116,"far_incidence":39.549,"catalogue_incidence":39.0,"fit_inc":0.0503,"fit_ele":0.0432,"lopo_inc":null,"lopo_ele":null,"residual_nodes":0},{"beam":"SCNB","products":2,"lat_min":25.47,"lat_max":28.11,"eps_far":40.2339,"far_incidence":46.555,"catalogue_incidence":46.0,"fit_inc":0.0157,"fit_ele":0.013,"lopo_inc":null,"lopo_ele":null,"residual_nodes":0},{"beam":"SCWA","products":534,"lat_min":-53.16,"lat_max":58.96,"eps_far":42.4863,"far_incidence":49.405,"catalogue_incidence":49.0,"fit_inc":0.0737,"fit_ele":0.0626,"lopo_inc":0.0738,"lopo_ele":0.0626,"residual_nodes":65682},{"beam":"SCWB","products":2,"lat_min":38.96,"lat_max":43.84,"eps_far":40.3845,"far_incidence":46.722,"catalogue_incidence":46.0,"fit_inc":0.0787,"fit_ele":0.0668,"lopo_inc":null,"lopo_ele":null,"residual_nodes":0}],"overall":{"incidence":0.07378,"elevation":0.06265,"bias":0.00106,"nodes":65682,"products":534,"beams":["SCWA"]}},"height":{"series":{"Ascending":{"points":[[-50.0,812.30681,151],[-45.0,810.28885,152],[-40.0,808.81149,50],[-35.0,805.412,58],[-30.0,803.77653,231],[-25.0,801.7051,586],[-20.0,799.98556,1072],[-15.0,798.60025,933],[-10.0,797.58012,72],[5.0,794.20479,58],[10.0,793.82104,1458],[15.0,793.73154,6280],[20.0,793.91871,7638],[25.0,794.32961,5909],[30.0,794.96251,2856],[35.0,795.79619,1902],[40.0,796.6586,876],[45.0,797.44488,411],[50.0,798.27587,41]],"model":[[-60.0,816.45269],[-57.5,815.52171],[-55.0,814.54754],[-52.5,813.53644],[-50.0,812.49486],[-47.5,811.42936],[-45.0,810.34662],[-42.5,809.25334],[-40.0,808.15621],[-37.5,807.06185],[-35.0,805.97679],[-32.5,804.90741],[-30.0,803.85988],[-27.5,802.84015],[-25.0,801.85388],[-22.5,800.90646],[-20.0,800.00289],[-17.5,799.14782],[-15.0,798.3455],[-12.5,797.59975],[-10.0,796.91395],[-7.5,796.29101],[-5.0,795.73336],[-2.5,795.24294],[0.0,794.82118],[2.5,794.46902],[5.0,794.18688],[7.5,793.97467],[10.0,793.83181],[12.5,793.75722],[15.0,793.74933],[17.5,793.80609],[20.0,793.92502],[22.5,794.10318],[25.0,794.33724],[27.5,794.62348],[30.0,794.9578],[32.5,795.33582],[35.0,795.75281],[37.5,796.20384],[40.0,796.68374],[42.5,797.18715],[45.0,797.7086],[47.5,798.24252],[50.0,798.78329],[52.5,799.3253],[55.0,799.86297],[57.5,800.39082],[60.0,800.90353]]},"Descending":{"points":[[-50.0,812.20435,78],[-45.0,810.43076,169],[-40.0,808.47112,127],[-35.0,805.92485,224],[-30.0,803.55743,412],[-25.0,801.85414,1444],[-20.0,800.18484,1677],[-15.0,798.61448,1005],[-10.0,797.25679,198],[-5.0,796.20735,78],[10.0,793.77753,1976],[15.0,793.72997,8299],[20.0,793.87116,8546],[25.0,794.24221,4882],[30.0,794.8418,4216],[35.0,795.56988,1933],[40.0,796.54985,600],[45.0,797.51533,325],[50.0,798.85229,141],[55.0,799.92996,160],[60.0,800.70749,41]],"model":[[-60.0,816.5642],[-57.5,815.63941],[-55.0,814.6705],[-52.5,813.66371],[-50.0,812.62546],[-47.5,811.56233],[-45.0,810.48097],[-42.5,809.3881],[-40.0,808.2904],[-37.5,807.19452],[-35.0,806.10702],[-32.5,805.03428],[-30.0,803.98252],[-27.5,802.95772],[-25.0,801.96561],[-22.5,801.01159],[-20.0,800.10074],[-17.5,799.23776],[-15.0,798.42697],[-12.5,797.67226],[-10.0,796.97707],[-7.5,796.34439],[-5.0,795.77672],[-2.5,795.27607],[0.0,794.84397],[2.5,794.48142],[5.0,794.18893],[7.5,793.96649],[10.0,793.81358],[12.5,793.72921],[15.0,793.71187],[17.5,793.7596],[20.0,793.86998],[22.5,794.04013],[25.0,794.26679],[27.5,794.54627],[30.0,794.87456],[32.5,795.24729],[35.0,795.6598],[37.5,796.10718],[40.0,796.58429],[42.5,797.08579],[45.0,797.60623],[47.5,798.14005],[50.0,798.68163],[52.5,799.22536],[55.0,799.76566],[57.5,800.29704],[60.0,800.81414]]}},"rmse_km":0.12256,"nodes":67281,"calibration_rmse_km":0.123,"coefficients":[803890.661,-11.397,-8948.808,-9058.085,59.187],"inclination":98.6},"anchors":[{"beam":"SCWA","products":534,"beam_rmse":0.05463,"beam_bias":-0.01259,"points":21891,"catalogue_rmse":0.16979,"catalogue_bias":0.15351},{"beam":"SCNA","products":2,"beam_rmse":0.03109,"beam_bias":-0.00605,"points":82,"catalogue_rmse":0.05802,"catalogue_bias":-0.04943},{"beam":"SCNB","products":2,"beam_rmse":0.00812,"beam_bias":-0.00556,"points":82,"catalogue_rmse":0.04217,"catalogue_bias":-0.04116},{"beam":"SCWB","products":2,"beam_rmse":0.04627,"beam_bias":-0.01701,"points":82,"catalogue_rmse":0.33278,"catalogue_bias":-0.32342}],"catalogue":{"total":2081420,"positions_total":392,"positions":[{"position":"SCWA","products":255310,"share":0.12266,"left":0.00948,"incidence_label":49,"calibrated":true,"mode":"ScanSAR Wide A (W1 W2 W3 S7)"},{"position":"XF0W2","products":198563,"share":0.0954,"left":0.00505,"incidence_label":39,"calibrated":false,"mode":"Extra Fine W2"},{"position":"DVWF","products":142896,"share":0.06865,"left":0.02398,"incidence_label":50,"calibrated":false,"mode":"Detection Of Vessels"},{"position":"XF0W3","products":112140,"share":0.05388,"left":0.00408,"incidence_label":45,"calibrated":false,"mode":"Extra Fine W3"},{"position":"OSVN","products":54447,"share":0.02616,"left":0.01703,"incidence_label":50,"calibrated":false,"mode":"Ocean Surveillance"},{"position":"SCNA","products":47414,"share":0.02278,"left":0.01384,"incidence_label":39,"calibrated":true,"mode":"ScanSAR Narrow A (W1 W2)"},{"position":"MF22W","products":46478,"share":0.02233,"left":0.00116,"incidence_label":37,"calibrated":false,"mode":"Wide Multi-Look Fine 22"},{"position":"S5","products":44762,"share":0.02151,"left":0.53206,"incidence_label":42,"calibrated":false,"mode":"Standard 5"},{"position":"F0W1","products":41982,"share":0.02017,"left":0.0207,"incidence_label":32,"calibrated":false,"mode":"Wide Fine 1"},{"position":"SCNB","products":39575,"share":0.01901,"left":0.02216,"incidence_label":46,"calibrated":true,"mode":"ScanSAR Narrow B (W2 S5 S6)"},{"position":"S1","products":34744,"share":0.01669,"left":0.03934,"incidence_label":27,"calibrated":false,"mode":"Standard 1"},{"position":"XF0W1","products":32370,"share":0.01555,"left":0.01251,"incidence_label":33,"calibrated":false,"mode":"Extra Fine W1"},{"position":"F0W2","products":29514,"share":0.01418,"left":0.05601,"incidence_label":40,"calibrated":false,"mode":"Wide Fine 2"},{"position":"S3","products":28154,"share":0.01353,"left":0.01946,"incidence_label":37,"calibrated":false,"mode":"Standard 3"},{"position":"MF3W","products":22820,"share":0.01096,"left":0.0018,"incidence_label":45,"calibrated":false,"mode":"Wide Multi-Look Fine 3"},{"position":"U1W2","products":20030,"share":0.00962,"left":0.00689,"incidence_label":32,"calibrated":false,"mode":"Wide Ultrafine 1"},{"position":"W2","products":18625,"share":0.00895,"left":0.15737,"incidence_label":39,"calibrated":false,"mode":"Wide 2"},{"position":"F0W3","products":16821,"share":0.00808,"left":0.02283,"incidence_label":50,"calibrated":false,"mode":"Wide Fine 3"}],"bands":[{"band":"0\u201330","share":0.35606,"beam":0.06069,"solid":0.0209},{"band":"30\u201345","share":0.2253,"beam":0.06544,"solid":0.02708},{"band":"45\u201357","share":0.17231,"beam":0.1385,"solid":0.08388},{"band":"57\u201367","share":0.08886,"beam":0.3919,"solid":0.30131},{"band":"67\u201375","share":0.08093,"beam":0.47371,"solid":0.06183},{"band":"75\u201390","share":0.07654,"beam":0.43668,"solid":0.0}],"calibrated_share":0.1668,"solid_share":0.05978,"in_range_share":0.75118,"above_67":0.15747,"left":52673,"left_share":0.02531,"dateline":16873,"clockwise":141,"span":["2008-02-14","2026-12-10"],"uncovered":[{"position":"XF0W2","products":198563},{"position":"DVWF","products":142896},{"position":"XF0W3","products":112140},{"position":"OSVN","products":54447},{"position":"MF22W","products":46478},{"position":"S5","products":44762}]},"samples":[{"label":"ScanSAR Wide, ascending, tropics","why":"The reference case: this beam is 534 of 540 truth products. Dots are L1 truth nodes.","beam":"SCWA","orbit":"Ascending","look":"Right","lat0":14.58692,"lon0":-59.34382,"swath_km":523.89512,"heading":348.4798,"offset":-2.63148,"corners":[[-311.13403,214.29839],[-202.43831,-318.82324],[310.59589,-211.85113],[202.96786,316.37436]],"flight":[-0.19971,0.97985],"far":[0.97985,0.19971],"anchor":"beam","calibrated":true,"extrapolated":false,"n_products":534,"unc_inc":0.0738,"unc_ele":0.0626,"unc_head":0.15,"heading_validated":true,"crosses_dateline":false,"catalogue_incidence":null,"curve":[{"x":-256.53761,"y":-52.28736,"dfrac":0.0,"inc":19.45205,"ele":17.22708,"head":347.89463},{"x":-243.69736,"y":-49.67027,"dfrac":0.025,"inc":20.41124,"ele":18.06861,"head":347.92336},{"x":-230.85916,"y":-47.0536,"dfrac":0.05,"inc":21.36069,"ele":18.90041,"head":347.95215},{"x":-218.02292,"y":-44.43732,"dfrac":0.075,"inc":22.30016,"ele":19.72222,"head":347.981},{"x":-205.18852,"y":-41.82142,"dfrac":0.1,"inc":23.22938,"ele":20.53379,"head":348.0099},{"x":-192.35585,"y":-39.20587,"dfrac":0.125,"inc":24.14816,"ele":21.33491,"head":348.03886},{"x":-179.52481,"y":-36.59065,"dfrac":0.15,"inc":25.0563,"ele":22.1254,"head":348.06788},{"x":-166.69528,"y":-33.97575,"dfrac":0.175,"inc":25.95363,"ele":22.90507,"head":348.09694},{"x":-153.86715,"y":-31.36112,"dfrac":0.2,"inc":26.84,"ele":23.67379,"head":348.12607},{"x":-141.04033,"y":-28.74677,"dfrac":0.225,"inc":27.7153,"ele":24.43143,"head":348.15525},{"x":-128.2147,"y":-26.13265,"dfrac":0.25,"inc":28.57941,"ele":25.17789,"head":348.18448},{"x":-115.39014,"y":-23.51876,"dfrac":0.275,"inc":29.43226,"ele":25.91308,"head":348.21377},{"x":-102.56657,"y":-20.90506,"dfrac":0.3,"inc":30.27379,"ele":26.63695,"head":348.24311},{"x":-89.74385,"y":-18.29155,"dfrac":0.325,"inc":31.10395,"ele":27.34946,"head":348.27251},{"x":-76.9219,"y":-15.67818,"dfrac":0.35,"inc":31.92271,"ele":28.05057,"head":348.30196},{"x":-64.10059,"y":-13.06495,"dfrac":0.375,"inc":32.73008,"ele":28.74027,"head":348.33146},{"x":-51.27982,"y":-10.45183,"dfrac":0.4,"inc":33.52604,"ele":29.41858,"head":348.36102},{"x":-38.45949,"y":-7.83879,"dfrac":0.425,"inc":34.31063,"ele":30.08551,"head":348.39064},{"x":-25.63948,"y":-5.22583,"dfrac":0.45,"inc":35.08387,"ele":30.7411,"head":348.4203},{"x":-12.81969,"y":-2.6129,"dfrac":0.475,"inc":35.84583,"ele":31.3854,"head":348.45002},{"x":-0.0,"y":0.0,"dfrac":0.5,"inc":36.59655,"ele":32.01847,"head":348.4798},{"x":12.81969,"y":2.6129,"dfrac":0.525,"inc":37.33612,"ele":32.64037,"head":348.50963},{"x":25.63948,"y":5.22583,"dfrac":0.55,"inc":38.0646,"ele":33.2512,"head":348.53951},{"x":38.45949,"y":7.83879,"dfrac":0.575,"inc":38.7821,"ele":33.85104,"head":348.56945},{"x":51.27982,"y":10.45183,"dfrac":0.6,"inc":39.4887,"ele":34.43999,"head":348.59943},{"x":64.10059,"y":13.06495,"dfrac":0.625,"inc":40.18453,"ele":35.01816,"head":348.62948},{"x":76.9219,"y":15.67818,"dfrac":0.65,"inc":40.86969,"ele":35.58567,"head":348.65957},{"x":89.74385,"y":18.29155,"dfrac":0.675,"inc":41.54431,"ele":36.14263,"head":348.68972},{"x":102.56657,"y":20.90506,"dfrac":0.7,"inc":42.20851,"ele":36.68917,"head":348.71992},{"x":115.39014,"y":23.51876,"dfrac":0.725,"inc":42.86242,"ele":37.22542,"head":348.75017},{"x":128.2147,"y":26.13265,"dfrac":0.75,"inc":43.50618,"ele":37.75153,"head":348.78048},{"x":141.04033,"y":28.74677,"dfrac":0.775,"inc":44.13993,"ele":38.26762,"head":348.81084},{"x":153.86715,"y":31.36112,"dfrac":0.8,"inc":44.76381,"ele":38.77385,"head":348.84125},{"x":166.69528,"y":33.97575,"dfrac":0.825,"inc":45.37797,"ele":39.27035,"head":348.87171},{"x":179.52481,"y":36.59065,"dfrac":0.85,"inc":45.98256,"ele":39.75728,"head":348.90223},{"x":192.35585,"y":39.20587,"dfrac":0.875,"inc":46.57772,"ele":40.23479,"head":348.93279},{"x":205.18852,"y":41.82142,"dfrac":0.9,"inc":47.16361,"ele":40.70302,"head":348.96341},{"x":218.02292,"y":44.43732,"dfrac":0.925,"inc":47.74039,"ele":41.16214,"head":348.99409},{"x":230.85916,"y":47.0536,"dfrac":0.95,"inc":48.30819,"ele":41.61229,"head":349.02481},{"x":243.69736,"y":49.67027,"dfrac":0.975,"inc":48.86719,"ele":42.05362,"head":349.05558},{"x":256.53761,"y":52.28736,"dfrac":1.0,"inc":49.41752,"ele":42.4863,"head":349.08641}],"fallback_curve":null,"fallback_unc":null,"fallback_centre":null,"truth":[[-181.27299,-226.54346,0.07449,22.19481,19.62947],[-14.5791,-192.02356,0.39947,33.43354,29.33881],[-172.51886,189.96835,0.24967,28.47785,25.08964],[124.20414,43.1022,0.74897,43.43031,37.68856],[-198.21322,184.85714,0.19966,26.73633,23.5834],[-209.23465,-24.68319,0.09897,23.12711,20.44399],[-18.44658,220.71123,0.54966,37.9755,33.17579],[-211.05682,182.28182,0.17466,25.84904,22.81373],[-4.03531,17.04459,0.49895,36.50994,31.94464],[-104.30364,-210.60782,0.2245,27.61612,24.34483],[190.52042,-149.5712,0.79945,44.6884,38.71132],[139.23124,-160.18629,0.69946,42.129,36.6225],[122.82241,248.89844,0.82468,45.30066,39.20699],[60.0786,30.06906,0.62396,40.10342,34.94988],[-275.32406,169.45179,0.04964,21.25081,18.80377],[-117.12968,-213.25375,0.1995,26.73978,23.58614],[-129.95199,-215.91785,0.1745,25.85247,22.81647],[7.22659,225.85004,0.59966,39.40168,34.36672],[293.15837,-128.3306,0.99943,49.34928,42.43113],[84.28617,241.20679,0.74968,43.42588,37.68508],[214.01742,61.36346,0.92396,47.67092,41.10575],[11.05831,-186.72929,0.44947,34.99361,30.66358],[-16.8515,14.42769,0.47395,35.75831,31.31062],[-95.48445,205.35667,0.39965,33.43023,29.33632],[-27.39144,-194.68541,0.37448,32.63669,28.65958],[177.70014,-152.23433,0.77446,44.0636,38.20415],[-133.99632,197.65961,0.32466,31.00528,27.26421],[188.34931,56.14579,0.87396,46.50652,40.1766],[149.85449,48.33165,0.79896,44.68979,38.71278],[32.91466,230.95831,0.64967,40.78507,35.51482],[-68.13399,4.00016,0.37396,32.63852,28.66136],[8.79024,19.6413,0.52395,37.2507,32.56774],[-29.67055,11.81752,0.44896,34.99537,30.66531],[-234.90875,-29.9191,0.04896,21.25642,18.80862],[-132.24608,-9.04063,0.24898,28.48318,25.09416],[-262.46704,172.02183,0.07465,22.19133,19.62663],[-168.4422,-223.87752,0.0995,23.12504,20.44204],[-223.90491,179.7137,0.14966,24.95071,22.03304],[87.95382,-170.79958,0.59946,39.40481,34.36893],[-170.73049,-16.86328,0.17398,25.85449,22.81839],[-78.66225,-205.29934,0.27449,29.33499,25.82842],[100.77593,-168.15538,0.62446,40.10185,34.94829],[-145.07318,-11.64553,0.22398,27.6181,24.34672],[62.32393,-176.11757,0.54946,37.97865,33.17804],[267.49331,-133.65496,0.94944,48.23835,41.55544],[45.75503,233.52419,0.67467,41.46076,36.07287],[-69.80123,210.46481,0.44966,34.99038,30.66119],[23.873,-184.07343,0.47446,35.75658,31.30891],[-159.67796,192.5349,0.27466,29.33163,25.8258],[21.61316,22.24479,0.54896,37.9803,33.17969],[-53.02514,-199.99197,0.32448,31.00862,27.26677],[-40.20676,-197.34153,0.34948,31.82839,27.96891],[-1.75902,-189.37932,0.42447,34.21928,30.00689],[-93.7767,-1.21418,0.32397,31.01049,27.26859],[-288.18611,166.88878,0.02463,20.30021,17.97084],[175.51899,53.53387,0.84897,45.91049,39.6982],[-247.75276,-32.52781,0.02395,20.30585,17.97574],[-260.60155,-35.13039,-0.00106,19.34549,17.13306],[-249.61494,174.59895,0.09965,23.12154,20.43919],[-108.31809,202.78353,0.37466,32.6334,28.65709],[-82.64115,207.90697,0.42465,34.21602,30.00446],[-119.4228,-6.42931,0.27397,29.33692,25.83028],[212.78754,266.85663,0.99967,49.34646,42.42948],[187.07906,261.71173,0.94968,48.23552,41.55374],[-236.75758,177.15275,0.12466,24.04149,21.24147],[-106.60323,-3.81155,0.29897,30.17927,26.55501],[164.87859,-154.8912,0.74946,43.42886,37.68705],[85.72629,35.28344,0.67396,41.46534,36.07651],[-301.05327,164.33279,-0.00038,19.3398,17.12812],[135.67183,251.45744,0.84968,45.90623,39.69493],[58.59308,236.09793,0.69967,42.12595,36.62044],[-80.95365,1.38972,0.34897,31.83025,27.97071],[148.51972,254.02453,0.87468,46.5023,40.17339],[-5.60862,223.27677,0.57466,38.69408,33.77673],[162.68741,50.92917,0.82397,45.30496,39.21031],[97.12969,243.77315,0.77468,44.06063,38.20221],[-91.4812,-207.95636,0.2495,28.48122,25.09228],[-55.31762,6.61718,0.39895,33.43532,29.34056],[-65.84669,-202.63674,0.29948,30.17738,26.55319],[75.13994,-173.46157,0.57446,38.69721,33.77896],[109.97134,246.34752,0.79968,44.68543,38.7094],[216.17518,-144.27498,0.84945,45.90914,39.69676],[-121.15534,200.21785,0.34966,31.82509,27.96639],[-194.10802,-229.20408,0.04949,21.25428,18.80662],[-56.9646,213.03023,0.47465,35.75336,31.30655],[71.44066,238.64839,0.72468,42.78103,37.15787],[-157.9042,-14.24405,0.19898,26.74176,23.58803],[-219.79121,-234.50948,-0.00052,19.34334,17.13106],[254.66003,-136.30737,0.92444,47.66964,41.10437],[280.32606,-130.99604,0.97444,48.79817,41.99764],[226.85542,63.96928,0.94896,48.2396,41.55681],[98.54708,37.90108,0.69896,42.13049,36.62403],[239.69261,66.58245,0.97396,48.7994,41.99899],[-44.13115,215.60324,0.49965,36.50503,31.94061],[203.34833,-146.92626,0.82446,45.30359,39.20886],[137.03011,45.71337,0.77397,44.06502,38.20563],[201.17849,58.76495,0.89896,47.0932,40.64568],[20.07189,228.40027,0.62467,40.09875,34.94614],[174.22321,259.15164,0.92468,47.66679,41.10264],[252.52909,69.20301,0.99895,49.35048,42.43245],[113.59614,-165.50512,0.64946,40.78814,35.51692],[-196.39562,-22.08282,0.12397,24.04701,21.24622],[152.05565,-157.54184,0.72446,42.78404,37.15988],[199.9338,264.28005,0.97468,48.79536,41.99597],[36.68514,-181.41171,0.49946,36.50825,31.94296],[47.25149,27.47226,0.59895,39.4064,34.37053],[-42.49255,9.21402,0.42396,34.22106,30.00864],[-146.84111,195.10878,0.29966,30.174,26.55057],[126.41454,-162.84877,0.67446,41.46381,36.07495],[-142.77811,-218.57648,0.1495,24.95414,22.0358],[111.3765,40.49811,0.72396,42.78551,37.1614],[-155.60815,-221.2297,0.1245,24.04494,21.24426],[161.36615,256.59975,0.89968,47.08902,40.64251],[-31.28739,218.1534,0.52466,37.24585,32.56378],[-206.9474,-231.85941,0.02448,20.30371,17.97373],[-185.36391,187.40911,0.22467,27.61273,24.34214],[49.5057,-178.7676,0.52446,37.24902,32.56607],[241.82613,-138.95333,0.89944,47.09191,40.64429],[72.9035,32.67277,0.64896,40.78969,35.5185],[34.43354,24.8551,0.57396,38.69883,33.78059],[229.00108,-141.61735,0.87445,46.50519,40.17519],[-183.56093,-19.47619,0.14898,24.95619,22.03774],[-222.06941,-27.30424,0.07396,22.19692,19.63145]]},{"label":"ScanSAR Wide, descending, mid-latitude","why":"Other pass: the first image pixel is now the far range, the model does not care.","beam":"SCWA","orbit":"Descending","look":"Right","lat0":45.6295,"lon0":166.39442,"swath_km":529.73915,"heading":190.63359,"offset":-1.71373,"corners":[[-215.66974,284.76251],[-304.75622,-189.96048],[214.96493,-288.29056],[305.47228,193.48676]],"flight":[-0.18453,-0.98283],"far":[-0.98283,0.18453],"anchor":"beam","calibrated":true,"extrapolated":false,"n_products":534,"unc_inc":0.0738,"unc_ele":0.0626,"unc_head":0.15,"heading_validated":true,"crosses_dateline":false,"catalogue_incidence":null,"curve":[{"x":259.76263,"y":-48.77089,"dfrac":-0.0,"inc":19.23203,"ele":17.02753,"head":192.97521},{"x":246.76071,"y":-46.32976,"dfrac":0.025,"inc":20.2,"ele":17.87668,"head":192.85958},{"x":233.7609,"y":-43.88902,"dfrac":0.05,"inc":21.15816,"ele":18.71602,"head":192.74379},{"x":220.76311,"y":-41.44866,"dfrac":0.075,"inc":22.10624,"ele":19.54528,"head":192.62785},{"x":207.76722,"y":-39.00866,"dfrac":0.1,"inc":23.04398,"ele":20.36421,"head":192.51174},{"x":194.77311,"y":-36.569,"dfrac":0.125,"inc":23.97117,"ele":21.17258,"head":192.39548},{"x":181.78068,"y":-34.12964,"dfrac":0.15,"inc":24.8876,"ele":21.9702,"head":192.27907},{"x":168.78982,"y":-31.69059,"dfrac":0.175,"inc":25.7931,"ele":22.75688,"head":192.16249},{"x":155.8004,"y":-29.2518,"dfrac":0.2,"inc":26.68751,"ele":23.53248,"head":192.04577},{"x":142.81233,"y":-26.81327,"dfrac":0.225,"inc":27.57071,"ele":24.29686,"head":191.92889},{"x":129.82548,"y":-24.37496,"dfrac":0.25,"inc":28.44259,"ele":25.04992,"head":191.81187},{"x":116.83975,"y":-21.93687,"dfrac":0.275,"inc":29.30305,"ele":25.79158,"head":191.69469},{"x":103.85503,"y":-19.49896,"dfrac":0.3,"inc":30.15205,"ele":26.52176,"head":191.57737},{"x":90.8712,"y":-17.06123,"dfrac":0.325,"inc":30.98952,"ele":27.24042,"head":191.4599},{"x":77.88815,"y":-14.62364,"dfrac":0.35,"inc":31.81545,"ele":27.94753,"head":191.34228},{"x":64.90577,"y":-12.18617,"dfrac":0.375,"inc":32.62981,"ele":28.64308,"head":191.22452},{"x":51.92394,"y":-9.74881,"dfrac":0.4,"inc":33.43262,"ele":29.32707,"head":191.10661},{"x":38.94257,"y":-7.31154,"dfrac":0.425,"inc":34.22389,"ele":29.99953,"head":190.98857},{"x":25.96153,"y":-4.87432,"dfrac":0.45,"inc":35.00366,"ele":30.66049,"head":190.87038},{"x":12.98071,"y":-2.43715,"dfrac":0.475,"inc":35.77198,"ele":31.31,"head":190.75205},{"x":0.0,"y":0.0,"dfrac":0.5,"inc":36.52891,"ele":31.94811,"head":190.63359},{"x":-12.98071,"y":2.43715,"dfrac":0.525,"inc":37.27451,"ele":32.57491,"head":190.51499},{"x":-25.96153,"y":4.87432,"dfrac":0.55,"inc":38.00888,"ele":33.19047,"head":190.39625},{"x":-38.94257,"y":7.31154,"dfrac":0.575,"inc":38.73211,"ele":33.79488,"head":190.27738},{"x":-51.92394,"y":9.74881,"dfrac":0.6,"inc":39.44429,"ele":34.38825,"head":190.15838},{"x":-64.90577,"y":12.18617,"dfrac":0.625,"inc":40.14553,"ele":34.97069,"head":190.03924},{"x":-77.88815,"y":14.62364,"dfrac":0.65,"inc":40.83597,"ele":35.54231,"head":189.91998},{"x":-90.8712,"y":17.06123,"dfrac":0.675,"inc":41.5157,"ele":36.10324,"head":189.80058},{"x":-103.85503,"y":19.49896,"dfrac":0.7,"inc":42.18488,"ele":36.65361,"head":189.68106},{"x":-116.83975,"y":21.93687,"dfrac":0.725,"inc":42.84362,"ele":37.19354,"head":189.56142},{"x":-129.82548,"y":24.37496,"dfrac":0.75,"inc":43.49207,"ele":37.72318,"head":189.44164},{"x":-142.81233,"y":26.81327,"dfrac":0.775,"inc":44.13037,"ele":38.24268,"head":189.32175},{"x":-155.8004,"y":29.2518,"dfrac":0.8,"inc":44.75867,"ele":38.75217,"head":189.20173},{"x":-168.78982,"y":31.69059,"dfrac":0.825,"inc":45.37712,"ele":39.25181,"head":189.0816},{"x":-181.78068,"y":34.12964,"dfrac":0.85,"inc":45.98586,"ele":39.74175,"head":188.96134},{"x":-194.77311,"y":36.569,"dfrac":0.875,"inc":46.58506,"ele":40.22214,"head":188.84097},{"x":-207.76722,"y":39.00866,"dfrac":0.9,"inc":47.17486,"ele":40.69313,"head":188.72048},{"x":-220.76311,"y":41.44866,"dfrac":0.925,"inc":47.75542,"ele":41.15489,"head":188.59987},{"x":-233.7609,"y":43.88902,"dfrac":0.95,"inc":48.3269,"ele":41.60757,"head":188.47915},{"x":-246.76071,"y":46.32976,"dfrac":0.975,"inc":48.88945,"ele":42.05132,"head":188.35833},{"x":-259.76263,"y":48.77089,"dfrac":1.0,"inc":49.44324,"ele":42.4863,"head":188.23739}],"fallback_curve":null,"fallback_unc":null,"fallback_centre":null,"truth":[[-259.43924,-166.00843,0.92426,47.84918,41.23215],[-90.58559,-197.75486,0.59939,39.58841,34.51002],[-94.16763,212.2899,0.74919,43.47871,37.711],[129.07658,-32.91197,0.24841,28.57893,25.16748],[-120.18011,216.94487,0.79916,44.74034,38.73605],[-208.6871,28.78425,0.89814,47.21061,40.72241],[61.96085,184.71506,0.44927,35.02506,30.67733],[-133.21118,219.20011,0.82416,45.35689,39.23423],[-0.79291,-9.15174,0.49828,36.61807,32.02335],[-181.49211,-180.68126,0.77433,44.24578,38.33882],[117.12475,-236.86595,0.1996,26.91631,23.73155],[65.18471,-227.0849,0.29954,30.35759,26.69943],[205.09287,159.44608,0.17438,25.85975,22.81361],[64.13138,-21.04379,0.37335,32.74142,28.73831],[-198.32284,230.68246,0.94912,48.29682,41.58256],[-194.46711,-178.19809,0.79931,44.87,38.84474],[-207.46906,-175.7912,0.82431,45.48498,39.34133],[87.99905,180.17664,0.39927,33.46066,29.34967],[221.10236,-256.44829,-0.00034,19.50751,17.26984],[166.03975,166.33006,0.24936,28.49594,25.09477],[220.07715,-49.50886,0.07346,22.27908,19.69615],[-64.64097,-202.69358,0.54943,38.16267,33.32092],[-13.79621,-6.82165,0.52328,37.36004,32.64691],[-16.07325,198.55889,0.59921,39.44598,34.38836],[-103.58193,-195.34859,0.62439,40.28558,35.08877],[104.1235,-234.45784,0.2246,27.79409,24.49091],[-55.12271,205.40973,0.6742,41.50965,36.09696],[194.06794,-44.76101,0.12345,24.13342,21.31375],[155.08477,-37.60228,0.19842,26.83355,23.65887],[113.99531,175.52374,0.34931,31.85195,27.97751],[-65.75377,2.66012,0.62325,40.21591,35.0294],[12.17986,-11.56222,0.4733,35.86575,31.38931],[-26.78997,-4.46467,0.54828,38.09061,33.25911],[-234.71202,33.47484,0.94813,48.35773,41.63281],[-130.71978,14.5006,0.74822,43.54576,37.7675],[-185.29337,228.39707,0.92412,47.7271,41.13118],[-246.43138,-168.41622,0.89926,47.27177,40.77313],[-146.23426,221.48454,0.84916,45.96361,39.72261],[13.26053,-217.30745,0.39949,33.616,29.48445],[-169.7023,21.62794,0.82318,45.42159,39.28833],[-155.5187,-185.57087,0.72435,42.96688,37.29663],[26.22627,-219.78921,0.37451,32.81904,28.80578],[-143.71006,16.88532,0.7732,44.18086,38.28427],[-12.7191,-212.46955,0.44948,35.17714,30.8088],[195.07473,-251.59975,0.04967,21.42279,18.94823],[127.01032,173.23986,0.32432,31.02992,27.27381],[9.92602,193.90585,0.54924,38.01706,33.19601],[-51.65513,-205.12505,0.52444,37.43292,32.70955],[-81.14847,210.00598,0.72419,42.83254,37.18318],[25.16268,-13.94596,0.44832,35.10187,30.74374],[-129.54917,-190.45983,0.67438,41.64719,36.21365],[-116.56977,-192.91692,0.64939,40.97179,35.6566],[-77.61777,-200.23685,0.57442,38.88113,33.92104],[-91.73641,7.40152,0.67324,41.57912,36.15591],[-211.34503,232.99723,0.9741,48.8575,42.02495],[181.06162,-42.40103,0.14845,25.04475,22.10669],[-247.71406,35.86144,0.97312,48.91769,42.07446],[-260.70921,38.27558,0.9981,49.46878,42.50728],[-172.25659,226.14103,0.89912,47.14819,40.67063],[-29.09907,200.81362,0.62422,40.14482,34.96879],[-3.07857,196.21801,0.57423,38.73713,33.79777],[-117.72127,12.1431,0.72322,42.90039,37.24049],[296.29768,143.37778,-0.00062,19.33107,17.11353],[270.21003,147.92649,0.0494,21.24842,18.79403],[-159.24938,223.79819,0.87414,46.56066,40.20136],[-104.71451,9.81282,0.69822,42.24461,36.7031],[91.13311,-232.02497,0.24959,28.66027,25.23872],[90.10886,-25.78517,0.32337,31.1107,27.34426],[-224.36,235.34136,0.99908,49.4093,42.45849],[218.10773,157.1316,0.14939,24.95903,22.03121],[140.03666,170.98436,0.29932,30.19609,26.55838],[-78.74951,5.01729,0.64825,40.90294,35.59805],[231.13516,154.84518,0.12439,24.04705,21.23761],[74.97461,182.43157,0.42428,34.24872,30.01933],[168.06725,-40.01478,0.17344,25.94484,22.88845],[179.05915,164.04523,0.22436,27.62831,24.3455],[-168.50933,-183.13884,0.74935,43.61146,37.82284],[-52.74912,0.33001,0.59825,39.51792,34.44982],[-142.52018,-187.97733,0.69935,42.3119,36.76006],[0.26588,-214.90105,0.42449,34.40241,30.15245],[192.09052,161.78862,0.19936,26.74909,23.58468],[143.0871,-241.80888,0.14964,25.12877,22.18067],[-42.11554,203.09724,0.64921,40.83266,35.53828],[-272.44043,-163.57478,0.94925,48.41742,41.68204],[22.94057,191.6224,0.52424,37.28566,32.58297],[153.03227,168.6431,0.27434,29.35188,25.83241],[-156.69218,19.29726,0.79818,44.80583,38.79096],[-298.42299,-158.62982,0.99921,49.52707,42.55508],[182.07892,-249.13877,0.07466,22.36487,19.77194],[208.08253,-254.03626,0.02467,20.47025,18.11411],[233.08054,-51.89688,0.04847,21.33648,18.87191],[103.11373,-28.116,0.29837,30.27766,26.62962],[246.0965,-54.2588,0.02347,20.38342,18.03726],[35.96513,189.36767,0.49924,36.54284,31.95855],[130.10025,-239.34972,0.17462,26.02823,22.96178],[142.07498,-35.27033,0.22342,27.71204,24.41895],[207.08626,-47.09473,0.09844,23.211,20.50976],[100.99157,177.836,0.3743,32.6622,28.66945],[257.18604,150.24271,0.0744,22.19155,19.61882],[259.12507,-56.59459,-0.00154,19.42017,17.19247],[39.20218,-222.24603,0.34953,32.01033,28.11539],[-195.69971,26.37143,0.87316,46.62382,40.2539],[78.15353,-229.56732,0.27457,29.51479,25.97491],[283.24722,145.63818,0.0244,20.29484,17.95885],[-38.6602,-207.53128,0.49943,36.69177,32.08682],[51.15866,-18.63325,0.39832,33.53912,29.41775],[-39.77426,-2.08078,0.57327,38.80987,33.86004],[-68.12063,207.75111,0.69919,42.17593,36.64496],[52.18831,-224.67793,0.32454,31.18985,27.41327],[-220.46371,-173.3586,0.8493,46.09016,39.82814],[116.08952,-30.52719,0.2734,29.43416,25.90439],[-233.45114,-170.90027,0.87428,46.68571,40.30536],[244.17521,152.58684,0.09938,23.12399,20.43297],[48.95771,187.02709,0.47426,35.78975,31.32371],[-285.43499,-161.11524,0.97423,48.97667,42.12296],[-107.17816,214.60286,0.77418,44.11459,38.22858],[-25.69444,-210.01296,0.47446,35.94023,31.45357],[169.09503,-246.65332,0.09964,23.29627,20.58501],[77.11476,-23.42777,0.34836,31.93195,28.04715],[38.15559,-16.30297,0.42332,34.32635,30.08658],[156.08534,-244.24341,0.12464,24.21806,21.38836],[-182.70479,23.986,0.84818,46.02753,39.77592],[-221.70305,31.11578,0.92314,47.78876,41.18218]]},{"label":"ScanSAR Wide, left-looking","why":"The antenna points left, so near and far swap sides (2.5% of the catalogue).","beam":"SCWA","orbit":"Ascending","look":"Left","lat0":15.64677,"lon0":152.16488,"swath_km":523.57388,"heading":346.04888,"offset":-5.01751,"corners":[[-319.05855,197.9455],[-189.21661,-324.57508],[319.24228,-198.82736],[189.03588,325.45781]],"flight":[-0.24109,0.9705],"far":[-0.9705,-0.24109],"anchor":"beam","calibrated":true,"extrapolated":false,"n_products":534,"unc_inc":0.0738,"unc_ele":0.0626,"unc_head":0.15,"heading_validated":true,"crosses_dateline":false,"catalogue_incidence":null,"curve":[{"x":253.95342,"y":63.08762,"dfrac":0.0,"inc":19.47602,"ele":17.24797,"head":346.69682},{"x":241.24252,"y":59.92996,"dfrac":0.025,"inc":20.43443,"ele":18.08879,"head":346.66382},{"x":228.53367,"y":56.7728,"dfrac":0.05,"inc":21.38312,"ele":18.91987,"head":346.63088},{"x":215.82674,"y":53.61612,"dfrac":0.075,"inc":22.32182,"ele":19.74097,"head":346.598},{"x":203.12163,"y":50.45989,"dfrac":0.1,"inc":23.25028,"ele":20.55184,"head":346.56519},{"x":190.41824,"y":47.30408,"dfrac":0.125,"inc":24.16831,"ele":21.35226,"head":346.53244},{"x":177.71645,"y":44.14868,"dfrac":0.15,"inc":25.0757,"ele":22.14206,"head":346.49975},{"x":165.01616,"y":40.99365,"dfrac":0.175,"inc":25.97229,"ele":22.92104,"head":346.46713},{"x":152.31726,"y":37.83896,"dfrac":0.2,"inc":26.85793,"ele":23.68909,"head":346.43457},{"x":139.61964,"y":34.68459,"dfrac":0.225,"inc":27.7325,"ele":24.44606,"head":346.40207},{"x":126.9232,"y":31.53052,"dfrac":0.25,"inc":28.59591,"ele":25.19186,"head":346.36964},{"x":114.22783,"y":28.37671,"dfrac":0.275,"inc":29.44806,"ele":25.92641,"head":346.33728},{"x":101.53343,"y":25.22314,"dfrac":0.3,"inc":30.28889,"ele":26.64965,"head":346.30497},{"x":88.83988,"y":22.06978,"dfrac":0.325,"inc":31.11837,"ele":27.36153,"head":346.27274},{"x":76.14708,"y":18.91661,"dfrac":0.35,"inc":31.93647,"ele":28.06203,"head":346.24056},{"x":63.45492,"y":15.7636,"dfrac":0.375,"inc":32.74318,"ele":28.75113,"head":346.20845},{"x":50.76329,"y":12.61072,"dfrac":0.4,"inc":33.5385,"ele":29.42885,"head":346.17641},{"x":38.0721,"y":9.45795,"dfrac":0.425,"inc":34.32245,"ele":30.09521,"head":346.14443},{"x":25.38122,"y":6.30525,"dfrac":0.45,"inc":35.09508,"ele":30.75024,"head":346.11251},{"x":12.69056,"y":3.15261,"dfrac":0.475,"inc":35.85643,"ele":31.39399,"head":346.08067},{"x":-0.0,"y":0.0,"dfrac":0.5,"inc":36.60657,"ele":32.02652,"head":346.04888},{"x":-12.69056,"y":-3.15261,"dfrac":0.525,"inc":37.34555,"ele":32.64791,"head":346.01716},{"x":-25.38122,"y":-6.30525,"dfrac":0.55,"inc":38.07347,"ele":33.25822,"head":345.98551},{"x":-38.0721,"y":-9.45795,"dfrac":0.575,"inc":38.79041,"ele":33.85757,"head":345.95392},{"x":-50.76329,"y":-12.61072,"dfrac":0.6,"inc":39.49648,"ele":34.44604,"head":345.9224},{"x":-63.45492,"y":-15.7636,"dfrac":0.625,"inc":40.19178,"ele":35.02374,"head":345.89094},{"x":-76.14708,"y":-18.91661,"dfrac":0.65,"inc":40.87643,"ele":35.59078,"head":345.85955},{"x":-88.83988,"y":-22.06978,"dfrac":0.675,"inc":41.55055,"ele":36.1473,"head":345.82822},{"x":-101.53343,"y":-25.22314,"dfrac":0.7,"inc":42.21426,"ele":36.69341,"head":345.79696},{"x":-114.22783,"y":-28.37671,"dfrac":0.725,"inc":42.8677,"ele":37.22925,"head":345.76577},{"x":-126.9232,"y":-31.53052,"dfrac":0.75,"inc":43.511,"ele":37.75495,"head":345.73464},{"x":-139.61964,"y":-34.68459,"dfrac":0.775,"inc":44.1443,"ele":38.27065,"head":345.70358},{"x":-152.31726,"y":-37.83896,"dfrac":0.8,"inc":44.76774,"ele":38.77649,"head":345.67258},{"x":-165.01616,"y":-40.99365,"dfrac":0.825,"inc":45.38148,"ele":39.27262,"head":345.64166},{"x":-177.71645,"y":-44.14868,"dfrac":0.85,"inc":45.98565,"ele":39.7592,"head":345.61079},{"x":-190.41824,"y":-47.30408,"dfrac":0.875,"inc":46.58041,"ele":40.23636,"head":345.58},{"x":-203.12163,"y":-50.45989,"dfrac":0.9,"inc":47.16592,"ele":40.70426,"head":345.54927},{"x":-215.82674,"y":-53.61612,"dfrac":0.925,"inc":47.74231,"ele":41.16305,"head":345.51861},{"x":-228.53367,"y":-56.7728,"dfrac":0.95,"inc":48.30974,"ele":41.61288,"head":345.48801},{"x":-241.24252,"y":-59.92996,"dfrac":0.975,"inc":48.86838,"ele":42.05392,"head":345.45748},{"x":-253.95342,"y":-63.08762,"dfrac":1.0,"inc":49.41837,"ele":42.4863,"head":345.42702}],"fallback_curve":null,"fallback_unc":null,"fallback_centre":null,"truth":[[-163.02991,-265.89411,0.92463,47.69378,41.12521],[2.09336,-224.97804,0.59976,39.43981,34.39947],[-172.31755,151.62122,0.7497,43.43609,37.69425],[130.67321,17.10267,0.24969,28.52042,25.12716],[-197.71211,145.27697,0.79969,44.69482,38.71785],[-199.21373,-65.07786,0.89949,47.10924,40.65972],[-20.05399,189.76144,0.44976,35.00891,30.67764],[-210.40035,142.08536,0.82468,45.30925,39.21477],[3.81228,-14.48743,0.4996,36.53795,31.96928],[-86.79761,-247.00837,0.7747,44.09227,38.22902],[205.2467,-174.66021,0.19992,26.79176,23.63217],[154.44562,-187.24185,0.29987,30.22481,26.59506],[119.53052,224.72498,0.17485,25.87739,22.83896],[67.23878,1.30323,0.37464,32.67089,28.68994],[-273.89094,126.17499,0.94963,48.2415,41.55933],[-99.50492,-250.1462,0.79969,44.71646,38.73563],[-112.20343,-253.3022,0.82468,45.33068,39.23232],[5.31172,196.1325,0.39979,33.4508,29.35457],[306.94462,-149.47516,-5e-05,19.40459,17.18557],[81.45063,215.18384,0.24983,28.50326,25.11223],[219.54091,39.24458,0.07473,22.24166,19.67126],[27.49252,-218.70033,0.54977,38.01526,33.21007],[-8.86748,-17.65848,0.52459,37.27758,32.59137],[-96.18467,170.70994,0.59973,39.4161,34.37954],[-10.59962,-228.13252,0.62474,40.1357,34.97782],[192.54938,-177.81545,0.2249,27.66668,24.38958],[-134.24644,161.1625,0.67471,41.47291,36.08371],[194.13923,32.91698,0.12473,24.08961,21.28407],[156.04661,23.43976,0.19972,26.78149,23.62327],[30.6934,202.47174,0.3498,31.84693,27.98579],[-59.60976,-30.30164,0.62457,40.12697,34.97055],[16.50146,-11.33772,0.47461,35.78695,31.33584],[-21.55081,-20.82259,0.54958,38.00624,33.20249],[-224.60393,-71.42063,0.94946,48.25419,41.56961],[-123.04865,-46.11314,0.74953,43.45003,37.70583],[-261.19121,129.361,0.92465,47.67332,41.10868],[-150.32556,-262.73658,0.89965,47.11693,40.6659],[-223.09388,138.90104,0.84967,45.91421,39.70219],[103.66028,-199.82024,0.39983,33.47658,29.37667],[-161.12439,-55.59741,0.82451,45.3227,39.22584],[-61.39535,-240.71551,0.72471,42.81437,37.18624],[116.36028,-196.6852,0.37484,32.68057,28.69822],[-135.74088,-49.27205,0.77453,44.08411,38.22235],[78.27517,-206.12174,0.4498,35.03424,30.69926],[281.51337,-155.78725,0.04994,21.31284,18.85869],[43.37924,205.65345,0.32481,31.02811,27.28448],[-70.80135,177.05049,0.54974,37.99098,33.18954],[40.18721,-215.55238,0.52478,37.28669,32.59905],[-159.62777,154.80447,0.7247,42.79193,37.16763],[29.18729,-8.18099,0.44962,35.02482,30.69127],[-35.9963,-234.42367,0.67473,41.49587,36.10286],[-23.29614,-231.28105,0.64974,40.82102,35.54558],[14.7946,-221.8422,0.57476,38.73294,33.81018],[-84.98416,-36.62431,0.67455,41.48733,36.09579],[-286.59648,122.99608,0.97463,48.80094,42.00123],[181.44374,29.75038,0.14972,24.99762,22.07453],[-237.30698,-74.58261,0.97445,48.81348,42.01135],[-250.01546,-77.73838,0.99945,49.36419,42.44449],[-248.49719,132.55414,0.89966,47.09627,40.64914],[-108.86744,167.51985,0.62472,40.11222,34.95813],[-83.49089,173.87636,0.57473,38.70893,33.78994],[-110.36092,-42.94766,0.72454,42.80602,37.17937],[208.45584,247.00759,-0.00014,19.37546,17.15992],[183.04377,240.62576,0.04986,21.28395,18.83331],[-235.79279,135.72398,0.87466,46.50983,40.18027],[-97.67759,-39.77557,0.69955,42.15196,36.64284],[179.85016,-180.96411,0.24989,28.53056,25.13591],[92.60909,7.62389,0.32467,31.04481,27.29893],[-299.30792,119.82423,0.99962,49.35181,42.43453],[132.23062,227.90098,0.14985,24.97991,22.05903],[56.06189,208.84328,0.29982,30.19804,26.57192],[-72.29491,-33.46634,0.64956,40.81238,35.53841],[144.92827,231.08538,0.12486,24.07178,21.26845],[-7.36932,192.94299,0.42477,34.23545,30.02171],[168.74623,26.59132,0.17472,25.89496,22.85432],[94.14063,218.36646,0.22484,27.63918,24.36567],[-74.09446,-243.86481,0.7497,43.45829,37.7126],[-46.92859,-27.13016,0.59958,39.431,34.39212],[-48.70021,-237.56041,0.69973,42.16039,36.64979],[90.96909,-202.97412,0.42481,34.26103,30.04359],[106.82785,221.55736,0.19985,26.76408,23.60807],[230.66524,-168.37945,0.14992,25.00806,22.08363],[-121.55466,164.33738,0.64972,40.79778,35.52615],[-175.73903,-269.04616,0.94962,48.26172,41.57562],[-58.11594,180.23236,0.52475,37.26216,32.57826],[68.75774,212.00946,0.27482,29.35624,25.84767],[-148.43771,-52.42441,0.79952,44.70841,38.72907],[-201.17198,-275.334,0.9996,49.37153,42.4503],[268.79604,-158.93297,0.07494,22.2523,19.68056],[294.22954,-152.63465,0.02494,20.36351,18.02693],[232.24733,42.40567,0.04973,21.30213,18.84931],[105.29007,10.79509,0.29968,30.21488,26.58651],[244.95214,45.57446,0.02474,20.35275,18.0175],[-45.43456,183.42203,0.49976,36.52239,31.95601],[217.95681,-171.52316,0.17492,25.90533,22.86332],[143.36108,20.26751,0.2247,27.65648,24.38074],[206.8328,36.09116,0.09974,23.1711,20.4831],[18.00426,199.2981,0.37479,32.65449,28.67582],[170.33473,237.44772,0.07486,22.2236,19.65538],[257.65545,48.75099,-0.00026,19.3938,17.17609],[129.05777,-193.54381,0.34985,31.87327,28.00847],[-186.5123,-61.9241,0.87449,46.52297,40.19102],[167.14894,-184.10623,0.27488,29.38329,25.8711],[195.75078,243.81237,0.02486,20.33448,18.0014],[52.87876,-212.39833,0.49979,36.54714,31.97704],[54.54926,-1.84632,0.39964,33.46701,29.36851],[-34.23781,-23.9798,0.57458,38.72401,33.8027],[-146.94286,157.99517,0.69972,42.13772,36.63094],[141.75286,-190.39604,0.32486,31.05468,27.30741],[-124.90632,-256.45258,0.84967,45.9354,39.71949],[117.9829,13.94521,0.27469,29.37325,25.86244],[-137.61366,-259.59736,0.87466,46.53077,40.1973],[157.62355,234.27822,0.09987,23.15318,20.46737],[-32.74237,186.5878,0.47476,35.7712,31.32239],[-188.45302,-272.19278,0.97461,48.82092,42.01726],[-185.01229,148.4454,0.77469,44.07034,38.21095],[65.57842,-209.26313,0.47479,35.79626,31.34372],[256.07743,-162.07188,0.09994,23.18166,20.49232],[79.92536,4.45995,0.34965,31.86349,28.00008],[41.86986,-5.0172,0.42463,34.25153,30.03551],[243.37208,-165.22903,0.12493,24.10012,21.29324],[-173.81589,-58.76396,0.8495,45.92751,39.71311],[-211.90621,-68.25239,0.92447,47.68616,41.11912]]},{"label":"ScanSAR Wide, highest latitude with truth","why":"The most northern truth product: the top of what is validated.","beam":"SCWA","orbit":"Descending","look":"Right","lat0":56.89601,"lon0":-21.29873,"swath_km":531.94955,"heading":191.07279,"offset":-4.81736,"corners":[[-214.52665,285.85026],[-306.95874,-186.65319],[213.73264,-289.7312],[307.76513,190.53203]],"flight":[-0.19206,-0.98138],"far":[-0.98138,0.19206],"anchor":"beam","calibrated":true,"extrapolated":false,"n_products":534,"unc_inc":0.0738,"unc_ele":0.0626,"unc_head":0.15,"heading_validated":true,"crosses_dateline":false,"catalogue_incidence":null,"curve":[{"x":260.28769,"y":-50.93805,"dfrac":0.0,"inc":19.20205,"ele":16.99663,"head":194.57959},{"x":247.25938,"y":-48.38842,"dfrac":0.025,"inc":20.17173,"ele":17.84708,"head":194.40717},{"x":234.23322,"y":-45.83921,"dfrac":0.05,"inc":21.13159,"ele":18.6877,"head":194.23443},{"x":221.20909,"y":-43.2904,"dfrac":0.075,"inc":22.08134,"ele":19.51821,"head":194.06136},{"x":208.18687,"y":-40.74197,"dfrac":0.1,"inc":23.02074,"ele":20.33837,"head":193.88798},{"x":195.16646,"y":-38.19389,"dfrac":0.125,"inc":23.94956,"ele":21.14795,"head":193.71427},{"x":182.14774,"y":-35.64614,"dfrac":0.15,"inc":24.86759,"ele":21.94675,"head":193.54025},{"x":169.1306,"y":-33.09869,"dfrac":0.175,"inc":25.77467,"ele":22.73459,"head":193.36592},{"x":156.11492,"y":-30.55154,"dfrac":0.2,"inc":26.67063,"ele":23.51132,"head":193.19129},{"x":143.10059,"y":-28.00465,"dfrac":0.225,"inc":27.55536,"ele":24.27681,"head":193.01634},{"x":130.08751,"y":-25.458,"dfrac":0.25,"inc":28.42873,"ele":25.03095,"head":192.8411},{"x":117.07555,"y":-22.91157,"dfrac":0.275,"inc":29.29067,"ele":25.77365,"head":192.66555},{"x":104.0646,"y":-20.36534,"dfrac":0.3,"inc":30.1411,"ele":26.50485,"head":192.48972},{"x":91.05455,"y":-17.81929,"dfrac":0.325,"inc":30.97998,"ele":27.2245,"head":192.31358},{"x":78.0453,"y":-15.27339,"dfrac":0.35,"inc":31.80728,"ele":27.93257,"head":192.13717},{"x":65.03672,"y":-12.72762,"dfrac":0.375,"inc":32.62299,"ele":28.62905,"head":191.96046},{"x":52.0287,"y":-10.18197,"dfrac":0.4,"inc":33.42711,"ele":29.31394,"head":191.78348},{"x":39.02113,"y":-7.6364,"dfrac":0.425,"inc":34.21966,"ele":29.98726,"head":191.60621},{"x":26.0139,"y":-5.09089,"dfrac":0.45,"inc":35.00068,"ele":30.64906,"head":191.42867},{"x":13.00689,"y":-2.54544,"dfrac":0.475,"inc":35.77022,"ele":31.29937,"head":191.25086},{"x":-0.0,"y":-0.0,"dfrac":0.5,"inc":36.52834,"ele":31.93826,"head":191.07279},{"x":-13.00689,"y":2.54544,"dfrac":0.525,"inc":37.27511,"ele":32.5658,"head":190.89445},{"x":-26.0139,"y":5.09089,"dfrac":0.55,"inc":38.01061,"ele":33.18207,"head":190.71585},{"x":-39.02113,"y":7.6364,"dfrac":0.575,"inc":38.73494,"ele":33.78717,"head":190.53699},{"x":-52.0287,"y":10.18197,"dfrac":0.6,"inc":39.44819,"ele":34.3812,"head":190.35788},{"x":-65.03672,"y":12.72762,"dfrac":0.625,"inc":40.15048,"ele":34.96427,"head":190.17853},{"x":-78.0453,"y":15.27339,"dfrac":0.65,"inc":40.84193,"ele":35.53649,"head":189.99892},{"x":-91.05455,"y":17.81929,"dfrac":0.675,"inc":41.52266,"ele":36.09799,"head":189.81908},{"x":-104.0646,"y":20.36534,"dfrac":0.7,"inc":42.19279,"ele":36.64891,"head":189.639},{"x":-117.07555,"y":22.91157,"dfrac":0.725,"inc":42.85247,"ele":37.18936,"head":189.45868},{"x":-130.08751,"y":25.458,"dfrac":0.75,"inc":43.50183,"ele":37.7195,"head":189.27814},{"x":-143.10059,"y":28.00465,"dfrac":0.775,"inc":44.14102,"ele":38.23946,"head":189.09737},{"x":-156.11492,"y":30.55154,"dfrac":0.8,"inc":44.77018,"ele":38.7494,"head":188.91638},{"x":-169.1306,"y":33.09869,"dfrac":0.825,"inc":45.38946,"ele":39.24946,"head":188.73517},{"x":-182.14774,"y":35.64614,"dfrac":0.85,"inc":45.99902,"ele":39.7398,"head":188.55375},{"x":-195.16646,"y":38.19389,"dfrac":0.875,"inc":46.599,"ele":40.22057,"head":188.37211},{"x":-208.18687,"y":40.74197,"dfrac":0.9,"inc":47.18957,"ele":40.69192,"head":188.19028},{"x":-221.20909,"y":43.2904,"dfrac":0.925,"inc":47.77088,"ele":41.15401,"head":188.00824},{"x":-234.23322,"y":45.83921,"dfrac":0.95,"inc":48.34309,"ele":41.607,"head":187.826},{"x":-247.25938,"y":48.38842,"dfrac":0.975,"inc":48.90635,"ele":42.05104,"head":187.64357},{"x":-260.28769,"y":50.93805,"dfrac":1.0,"inc":49.46082,"ele":42.4863,"head":187.46096}],"fallback_curve":null,"fallback_unc":null,"fallback_centre":null,"truth":[[-261.5466,-163.32242,0.92459,47.83821,41.2084],[-92.30546,-196.58971,0.5996,39.57098,34.48372],[-93.20865,212.63607,0.74943,43.46723,37.68835],[129.2967,-34.05389,0.24835,28.55467,25.13846],[-119.27656,217.5283,0.79941,44.72954,38.71353],[-209.26811,30.5505,0.89831,47.19924,40.69853],[63.31488,183.81858,0.44941,35.00789,30.6526],[-132.34828,219.86468,0.82443,45.34669,39.21197],[-0.8734,-9.15926,0.4983,36.59871,31.99629],[-183.42412,-178.70621,0.77461,44.23202,38.31406],[115.87409,-237.59419,0.19965,26.89037,23.70155],[63.81659,-227.33979,0.29963,30.33377,26.67034],[206.81312,157.41848,0.17441,25.83705,22.78669],[64.19833,-21.62532,0.37333,32.71968,28.71033],[-197.62761,231.8582,0.94943,48.28882,41.56098],[-196.42139,-176.08553,0.79959,44.85658,38.82006],[-209.4593,-173.57929,0.8246,45.47216,39.31691],[89.43169,179.10262,0.39938,33.4421,29.32422],[220.08741,-258.12396,-0.00036,19.47758,17.23824],[167.65757,164.60565,0.24942,28.47481,25.06851],[220.51933,-51.41946,0.07333,22.25119,19.66562],[-66.31247,-201.79037,0.54963,38.14446,33.2944],[-13.91616,-6.73885,0.52332,37.34143,32.62026],[-14.90516,198.31326,0.59939,39.43142,34.36448],[-105.3384,-194.08406,0.62462,40.26883,35.06282],[102.83495,-235.08644,0.22467,27.76896,24.46138],[-54.06233,205.45259,0.67442,41.49674,36.07379],[194.44765,-46.45007,0.12334,24.10649,21.28358],[155.3799,-38.93882,0.19832,26.8078,23.62902],[115.48117,174.2133,0.34941,31.83281,27.95201],[-65.99841,3.18601,0.62332,40.19935,35.0036],[12.12202,-11.70083,0.47332,35.84612,31.36223],[-26.94397,-4.27788,0.54833,38.0726,33.23275],[-235.36475,35.43543,0.94833,48.34742,41.60935],[-131.12291,15.57379,0.74834,43.53174,37.74272],[-184.56252,229.47652,0.92442,47.71863,41.10944],[-248.50302,-165.82957,0.89958,47.26024,40.74914],[-145.40702,222.24534,0.84943,45.9539,39.70053],[11.77508,-217.08907,0.39961,33.59433,29.45632],[-170.19639,23.04062,0.82333,45.40894,39.26404],[-157.39201,-183.83276,0.72461,42.95213,37.27149],[24.76186,-219.70787,0.37464,32.79709,28.77762],[-144.14203,18.07629,0.77333,44.16727,38.25964],[-14.2738,-212.03961,0.44964,35.15684,30.78139],[193.98865,-253.06319,0.04968,21.39429,18.9174],[128.53256,171.83322,0.32441,31.01016,27.24802],[11.14832,193.42342,0.54941,38.00184,33.17203],[-53.29475,-204.33392,0.52462,37.41411,32.68274],[-80.15369,210.25596,0.72442,42.82053,37.16032],[25.13328,-14.20213,0.44833,35.08179,30.7165],[-131.36428,-188.95847,0.67461,41.63146,36.18813],[-118.35801,-191.5403,0.64962,40.95561,35.63091],[-79.31605,-199.20896,0.57462,38.86338,33.89469],[-92.04364,8.14911,0.67333,41.56358,36.13052],[-210.68069,234.28435,0.97442,48.84989,42.00346],[181.40672,-43.98595,0.14835,25.01845,22.07684],[-248.39603,37.94003,0.97332,48.90779,42.05112],[-261.41592,40.48602,0.9983,49.45924,42.48401],[-171.48548,227.13936,0.89941,47.13917,40.64868],[-27.97249,200.64922,0.62441,40.13094,34.94527],[-1.88639,195.84659,0.57441,38.72232,33.77391],[-118.0906,13.11227,0.72333,42.88582,37.21548],[298.2611,140.64674,-0.00065,19.30463,17.08505],[272.09247,145.37373,0.0494,21.2235,18.76639],[-158.45277,224.67024,0.87443,46.55135,40.17938],[-105.04511,10.69176,0.69831,42.22938,36.67777],[89.81232,-232.54143,0.24967,28.63577,25.2095],[90.23847,-26.58822,0.32333,31.08789,27.31581],[-223.72175,236.75495,0.99941,49.402,42.43704],[219.85771,154.99312,0.14942,24.93597,22.00421],[141.6017,169.49626,0.29939,30.17549,26.5321],[-79.02807,5.64718,0.64833,40.88695,35.57251],[232.92186,152.61038,0.12441,24.02337,21.21031],[76.36487,181.43892,0.4244,34.23094,29.99432],[168.38414,-41.48219,0.17335,25.91893,22.8587],[180.71351,162.22457,0.22441,27.60657,24.31893],[-170.41432,-181.28863,0.74962,43.59725,37.79793],[-52.95468,0.76563,0.5983,39.50067,34.42365],[-144.35721,-186.33858,0.6996,42.29651,36.7346],[-1.25683,-214.58318,0.42463,34.3815,30.12474],[193.7881,159.8864,0.19939,26.72648,23.5576],[141.88351,-242.7987,0.14968,25.10222,22.15059],[-41.02489,203.02901,0.64942,40.81934,35.51499],[-274.57936,-160.77655,0.94959,48.40694,41.65847],[24.19895,191.0438,0.5244,37.26986,32.55873],[154.62029,167.02957,0.27441,29.33114,25.80625],[-157.14793,20.61973,0.79831,44.79258,38.76639],[-300.61241,-155.56869,0.99956,49.51736,42.5317],[180.96633,-250.47755,0.07467,22.33674,19.74119],[207.02901,-255.61201,0.02466,20.44115,18.08299],[233.55092,-53.92504,0.04834,21.30823,18.84131],[103.28354,-29.00952,0.29831,30.25403,26.6007],[246.60166,-56.39118,0.02332,20.35456,18.00637],[37.26547,188.70778,0.49938,36.5263,31.93391],[128.87016,-240.21493,0.17468,26.00209,22.93183],[142.32955,-36.51631,0.22334,27.68714,24.38961],[207.5069,-48.87448,0.09831,23.1832,20.47907],[102.44753,176.63645,0.37441,32.64345,28.64407],[259.03878,147.80086,0.0744,22.16695,19.59121],[259.67154,-58.81783,-0.00171,19.39044,17.16106],[37.76437,-222.28928,0.34965,31.98793,28.08707],[-196.25651,28.00603,0.87333,46.61211,40.22995],[76.80619,-229.9592,0.27466,29.49072,25.94584],[285.16658,142.989,0.02438,20.26931,17.93092],[-40.26289,-206.83958,0.4996,36.67224,32.05962],[51.20328,-19.08379,0.3983,33.51763,29.38977],[-39.95682,-1.77637,0.57332,38.7923,33.83384],[-67.08477,207.91991,0.6994,42.16328,36.62179],[50.78262,-224.83327,0.32465,31.16682,27.38465],[-222.48555,-171.03454,0.84961,46.07785,39.80394],[116.28136,-31.55161,0.27334,29.41031,25.8755],[-235.50013,-168.45129,0.8746,46.67383,40.28129],[246.00554,150.27033,0.09938,23.09942,20.40514],[50.28174,186.24155,0.4744,35.77298,31.2991],[-287.60131,-158.19196,0.97458,48.9666,42.09951],[-106.24962,215.0602,0.77443,44.10352,38.20604],[-27.27582,-209.4584,0.47463,35.92039,31.42633],[167.96206,-247.85513,0.09965,23.26828,20.55415],[77.21006,-24.12681,0.34834,31.90977,28.01902],[38.16038,-16.66313,0.42332,34.30565,30.05904],[154.91415,-245.34545,0.12467,24.1909,21.35798],[-183.2326,25.50273,0.84833,46.0154,39.75184],[-222.3221,32.97225,0.92332,47.77796,41.15854]]},{"label":"ScanSAR Wide, Arctic (not validated)","why":"Above 57 degrees there is no truth: the angles come with extrapolated=True.","beam":"SCWA","orbit":"Descending","look":"Right","lat0":72.34349,"lon0":-53.06297,"swath_km":530.2846,"heading":195.08974,"offset":-14.449,"corners":[[-320.75337,-174.00088],[189.12167,-314.21229],[321.94701,178.30753],[-190.30105,309.90204]],"flight":[-0.26033,-0.96552],"far":[-0.96552,0.26033],"anchor":"beam","calibrated":true,"extrapolated":true,"n_products":534,"unc_inc":0.0738,"unc_ele":0.0626,"unc_head":null,"heading_validated":false,"crosses_dateline":false,"catalogue_incidence":49.0,"curve":[{"x":255.09197,"y":-68.78007,"dfrac":0.0,"inc":19.47719,"ele":17.23252,"head":201.96489},{"x":242.32383,"y":-65.33742,"dfrac":0.025,"inc":20.43809,"ele":18.07465,"head":201.63545},{"x":229.55778,"y":-61.89533,"dfrac":0.05,"inc":21.38922,"ele":18.907,"head":201.30441},{"x":216.7937,"y":-58.45377,"dfrac":0.075,"inc":22.3303,"ele":19.7293,"head":200.9718},{"x":204.03149,"y":-55.01271,"dfrac":0.1,"inc":23.2611,"ele":20.54132,"head":200.63761},{"x":191.27103,"y":-51.57213,"dfrac":0.125,"inc":24.1814,"ele":21.34285,"head":200.30187},{"x":178.51221,"y":-48.13199,"dfrac":0.15,"inc":25.09101,"ele":22.13368,"head":199.96458},{"x":165.75493,"y":-44.69226,"dfrac":0.175,"inc":25.98977,"ele":22.91366,"head":199.62577},{"x":152.99907,"y":-41.25292,"dfrac":0.2,"inc":26.87752,"ele":23.68264,"head":199.28544},{"x":140.24453,"y":-37.81393,"dfrac":0.225,"inc":27.75415,"ele":24.4405,"head":198.94362},{"x":127.4912,"y":-34.37526,"dfrac":0.25,"inc":28.61956,"ele":25.18713,"head":198.60032},{"x":114.73895,"y":-30.9369,"dfrac":0.275,"inc":29.47366,"ele":25.92245,"head":198.25555},{"x":101.9877,"y":-27.49879,"dfrac":0.3,"inc":30.31639,"ele":26.64641,"head":197.90933},{"x":89.23732,"y":-24.06093,"dfrac":0.325,"inc":31.14771,"ele":27.35896,"head":197.56168},{"x":76.48771,"y":-20.62327,"dfrac":0.35,"inc":31.96759,"ele":28.06008,"head":197.21262},{"x":63.73875,"y":-17.18579,"dfrac":0.375,"inc":32.77604,"ele":28.74975,"head":196.86217},{"x":50.99035,"y":-13.74845,"dfrac":0.4,"inc":33.57305,"ele":29.42799,"head":196.51035},{"x":38.24238,"y":-10.31124,"dfrac":0.425,"inc":34.35864,"ele":30.09482,"head":196.15717},{"x":25.49474,"y":-6.87411,"dfrac":0.45,"inc":35.13286,"ele":30.75028,"head":195.80266},{"x":12.74731,"y":-3.43704,"dfrac":0.475,"inc":35.89576,"ele":31.39441,"head":195.44684},{"x":0.0,"y":-0.0,"dfrac":0.5,"inc":36.64739,"ele":32.02727,"head":195.08974},{"x":-12.74731,"y":3.43704,"dfrac":0.525,"inc":37.38783,"ele":32.64894,"head":194.73136},{"x":-25.49474,"y":6.87411,"dfrac":0.55,"inc":38.11716,"ele":33.25951,"head":194.37174},{"x":-38.24238,"y":10.31124,"dfrac":0.575,"inc":38.83547,"ele":33.85906,"head":194.01091},{"x":-50.99035,"y":13.74845,"dfrac":0.6,"inc":39.54287,"ele":34.44769,"head":193.64887},{"x":-63.73875,"y":17.18579,"dfrac":0.625,"inc":40.23946,"ele":35.02552,"head":193.28567},{"x":-76.48771,"y":20.62327,"dfrac":0.65,"inc":40.92536,"ele":35.59266,"head":192.92132},{"x":-89.23732,"y":24.06093,"dfrac":0.675,"inc":41.60069,"ele":36.14924,"head":192.55585},{"x":-101.9877,"y":27.49879,"dfrac":0.7,"inc":42.26558,"ele":36.69537,"head":192.18929},{"x":-114.73895,"y":30.9369,"dfrac":0.725,"inc":42.92017,"ele":37.23119,"head":191.82166},{"x":-127.4912,"y":34.37526,"dfrac":0.75,"inc":43.56458,"ele":37.75685,"head":191.45299},{"x":-140.24453,"y":37.81393,"dfrac":0.775,"inc":44.19896,"ele":38.27248,"head":191.08331},{"x":-152.99907,"y":41.25292,"dfrac":0.8,"inc":44.82346,"ele":38.77822,"head":190.71264},{"x":-165.75493,"y":44.69226,"dfrac":0.825,"inc":45.43822,"ele":39.27422,"head":190.34102},{"x":-178.51221,"y":48.13199,"dfrac":0.85,"inc":46.04339,"ele":39.76064,"head":189.96848},{"x":-191.27103,"y":51.57213,"dfrac":0.875,"inc":46.63912,"ele":40.23761,"head":189.59504},{"x":-204.03149,"y":55.01271,"dfrac":0.9,"inc":47.22557,"ele":40.70531,"head":189.22073},{"x":-216.7937,"y":58.45377,"dfrac":0.925,"inc":47.80288,"ele":41.16387,"head":188.84559},{"x":-229.55778,"y":61.89533,"dfrac":0.95,"inc":48.37121,"ele":41.61345,"head":188.46965},{"x":-242.32383,"y":65.33742,"dfrac":0.975,"inc":48.93072,"ele":42.05421,"head":188.09294},{"x":-255.09197,"y":68.78007,"dfrac":1.0,"inc":49.48156,"ele":42.4863,"head":187.71548}],"fallback_curve":[{"x":255.09197,"y":-68.78007,"dfrac":0.0,"inc":19.47719,"ele":17.23252,"head":201.96489},{"x":242.32383,"y":-65.33742,"dfrac":0.025,"inc":20.43809,"ele":18.07465,"head":201.63545},{"x":229.55778,"y":-61.89533,"dfrac":0.05,"inc":21.38922,"ele":18.907,"head":201.30441},{"x":216.7937,"y":-58.45377,"dfrac":0.075,"inc":22.3303,"ele":19.7293,"head":200.9718},{"x":204.03149,"y":-55.01271,"dfrac":0.1,"inc":23.2611,"ele":20.54132,"head":200.63761},{"x":191.27103,"y":-51.57213,"dfrac":0.125,"inc":24.1814,"ele":21.34285,"head":200.30187},{"x":178.51221,"y":-48.13199,"dfrac":0.15,"inc":25.09101,"ele":22.13368,"head":199.96458},{"x":165.75493,"y":-44.69226,"dfrac":0.175,"inc":25.98977,"ele":22.91366,"head":199.62577},{"x":152.99907,"y":-41.25292,"dfrac":0.2,"inc":26.87752,"ele":23.68264,"head":199.28544},{"x":140.24453,"y":-37.81393,"dfrac":0.225,"inc":27.75415,"ele":24.4405,"head":198.94362},{"x":127.4912,"y":-34.37526,"dfrac":0.25,"inc":28.61956,"ele":25.18713,"head":198.60032},{"x":114.73895,"y":-30.9369,"dfrac":0.275,"inc":29.47366,"ele":25.92245,"head":198.25555},{"x":101.9877,"y":-27.49879,"dfrac":0.3,"inc":30.31639,"ele":26.64641,"head":197.90933},{"x":89.23732,"y":-24.06093,"dfrac":0.325,"inc":31.14771,"ele":27.35896,"head":197.56168},{"x":76.48771,"y":-20.62327,"dfrac":0.35,"inc":31.96759,"ele":28.06008,"head":197.21262},{"x":63.73875,"y":-17.18579,"dfrac":0.375,"inc":32.77604,"ele":28.74975,"head":196.86217},{"x":50.99035,"y":-13.74845,"dfrac":0.4,"inc":33.57305,"ele":29.42799,"head":196.51035},{"x":38.24238,"y":-10.31124,"dfrac":0.425,"inc":34.35864,"ele":30.09482,"head":196.15717},{"x":25.49474,"y":-6.87411,"dfrac":0.45,"inc":35.13286,"ele":30.75028,"head":195.80266},{"x":12.74731,"y":-3.43704,"dfrac":0.475,"inc":35.89576,"ele":31.39441,"head":195.44684},{"x":0.0,"y":-0.0,"dfrac":0.5,"inc":36.64739,"ele":32.02727,"head":195.08974},{"x":-12.74731,"y":3.43704,"dfrac":0.525,"inc":37.38783,"ele":32.64894,"head":194.73136},{"x":-25.49474,"y":6.87411,"dfrac":0.55,"inc":38.11716,"ele":33.25951,"head":194.37174},{"x":-38.24238,"y":10.31124,"dfrac":0.575,"inc":38.83547,"ele":33.85906,"head":194.01091},{"x":-50.99035,"y":13.74845,"dfrac":0.6,"inc":39.54287,"ele":34.44769,"head":193.64887},{"x":-63.73875,"y":17.18579,"dfrac":0.625,"inc":40.23946,"ele":35.02552,"head":193.28567},{"x":-76.48771,"y":20.62327,"dfrac":0.65,"inc":40.92536,"ele":35.59266,"head":192.92132},{"x":-89.23732,"y":24.06093,"dfrac":0.675,"inc":41.60069,"ele":36.14924,"head":192.55585},{"x":-101.9877,"y":27.49879,"dfrac":0.7,"inc":42.26558,"ele":36.69537,"head":192.18929},{"x":-114.73895,"y":30.9369,"dfrac":0.725,"inc":42.92017,"ele":37.23119,"head":191.82166},{"x":-127.4912,"y":34.37526,"dfrac":0.75,"inc":43.56458,"ele":37.75685,"head":191.45299},{"x":-140.24453,"y":37.81393,"dfrac":0.775,"inc":44.19896,"ele":38.27248,"head":191.08331},{"x":-152.99907,"y":41.25292,"dfrac":0.8,"inc":44.82346,"ele":38.77822,"head":190.71264},{"x":-165.75493,"y":44.69226,"dfrac":0.825,"inc":45.43822,"ele":39.27422,"head":190.34102},{"x":-178.51221,"y":48.13199,"dfrac":0.85,"inc":46.04339,"ele":39.76064,"head":189.96848},{"x":-191.27103,"y":51.57213,"dfrac":0.875,"inc":46.63912,"ele":40.23761,"head":189.59504},{"x":-204.03149,"y":55.01271,"dfrac":0.9,"inc":47.22557,"ele":40.70531,"head":189.22073},{"x":-216.7937,"y":58.45377,"dfrac":0.925,"inc":47.80288,"ele":41.16387,"head":188.84559},{"x":-229.55778,"y":61.89533,"dfrac":0.95,"inc":48.37121,"ele":41.61345,"head":188.46965},{"x":-242.32383,"y":65.33742,"dfrac":0.975,"inc":48.93072,"ele":42.05421,"head":188.09294},{"x":-255.09197,"y":68.78007,"dfrac":1.0,"inc":49.48156,"ele":42.4863,"head":187.71548}],"fallback_unc":0.3,"fallback_centre":null,"truth":[]},{"label":"Footprint across the dateline","why":"The ring spans +-180 degrees; the sphere frame treats it like any other.","beam":"SCWA","orbit":"Ascending","look":"Right","lat0":70.26228,"lon0":-176.80605,"swath_km":532.61939,"heading":345.95259,"offset":12.23434,"corners":[[-197.96578,-302.91837],[316.74401,-171.81607],[199.02921,298.74749],[-317.82085,175.98384]],"flight":[-0.24272,0.9701],"far":[0.9701,0.24272],"anchor":"beam","calibrated":true,"extrapolated":true,"n_products":534,"unc_inc":0.0738,"unc_ele":0.0626,"unc_head":null,"heading_validated":false,"crosses_dateline":true,"catalogue_incidence":49.0,"curve":[{"x":-257.45069,"y":-64.41599,"dfrac":-0.0,"inc":19.29368,"ele":17.07202,"head":339.75787},{"x":-244.56437,"y":-61.19174,"dfrac":0.025,"inc":20.26089,"ele":17.91991,"head":340.05674},{"x":-231.68017,"y":-57.96803,"dfrac":0.05,"inc":21.21828,"ele":18.75799,"head":340.35683},{"x":-218.79798,"y":-54.74481,"dfrac":0.075,"inc":22.16557,"ele":19.58598,"head":340.65813},{"x":-205.91769,"y":-51.52207,"dfrac":0.1,"inc":23.10253,"ele":20.40363,"head":340.96061},{"x":-193.03919,"y":-48.29978,"dfrac":0.125,"inc":24.02893,"ele":21.21072,"head":341.26428},{"x":-180.16236,"y":-45.0779,"dfrac":0.15,"inc":24.94457,"ele":22.00705,"head":341.56913},{"x":-167.28709,"y":-41.85642,"dfrac":0.175,"inc":25.84928,"ele":22.79245,"head":341.87513},{"x":-154.41328,"y":-38.6353,"dfrac":0.2,"inc":26.7429,"ele":23.56676,"head":342.18228},{"x":-141.5408,"y":-35.41451,"dfrac":0.225,"inc":27.62531,"ele":24.32987,"head":342.49056},{"x":-128.66955,"y":-32.19404,"dfrac":0.25,"inc":28.4964,"ele":25.08166,"head":342.79997},{"x":-115.79942,"y":-28.97384,"dfrac":0.275,"inc":29.3561,"ele":25.82205,"head":343.11048},{"x":-102.93029,"y":-25.75389,"dfrac":0.3,"inc":30.20432,"ele":26.55097,"head":343.42209},{"x":-90.06205,"y":-22.53417,"dfrac":0.325,"inc":31.04104,"ele":27.26838,"head":343.73478},{"x":-77.19459,"y":-19.31464,"dfrac":0.35,"inc":31.86621,"ele":27.97426,"head":344.04853},{"x":-64.32781,"y":-16.09527,"dfrac":0.375,"inc":32.67984,"ele":28.66858,"head":344.36334},{"x":-51.46158,"y":-12.87605,"dfrac":0.4,"inc":33.48192,"ele":29.35136,"head":344.67918},{"x":-38.59579,"y":-9.65694,"dfrac":0.425,"inc":34.27247,"ele":30.02262,"head":344.99604},{"x":-25.73034,"y":-6.43791,"dfrac":0.45,"inc":35.05154,"ele":30.68239,"head":345.31391},{"x":-12.86512,"y":-3.21894,"dfrac":0.475,"inc":35.81918,"ele":31.33072,"head":345.63276},{"x":0.0,"y":-0.0,"dfrac":0.5,"inc":36.57543,"ele":31.96768,"head":345.95259},{"x":12.86512,"y":3.21894,"dfrac":0.525,"inc":37.32038,"ele":32.59333,"head":346.27337},{"x":25.73034,"y":6.43791,"dfrac":0.55,"inc":38.05411,"ele":33.20776,"head":346.59509},{"x":38.59579,"y":9.65694,"dfrac":0.575,"inc":38.77671,"ele":33.81107,"head":346.91772},{"x":51.46158,"y":12.87605,"dfrac":0.6,"inc":39.48828,"ele":34.40335,"head":347.24126},{"x":64.32781,"y":16.09527,"dfrac":0.625,"inc":40.18894,"ele":34.98471,"head":347.56568},{"x":77.19459,"y":19.31464,"dfrac":0.65,"inc":40.8788,"ele":35.55527,"head":347.89097},{"x":90.06205,"y":22.53417,"dfrac":0.675,"inc":41.55798,"ele":36.11516,"head":348.2171},{"x":102.93029,"y":25.75389,"dfrac":0.7,"inc":42.22661,"ele":36.6645,"head":348.54406},{"x":115.79942,"y":28.97384,"dfrac":0.725,"inc":42.88483,"ele":37.20343,"head":348.87182},{"x":128.66955,"y":32.19404,"dfrac":0.75,"inc":43.53277,"ele":37.73209,"head":349.20037},{"x":141.5408,"y":35.41451,"dfrac":0.775,"inc":44.17059,"ele":38.25062,"head":349.52969},{"x":154.41328,"y":38.6353,"dfrac":0.8,"inc":44.79842,"ele":38.75916,"head":349.85975},{"x":167.28709,"y":41.85642,"dfrac":0.825,"inc":45.41641,"ele":39.25786,"head":350.19054},{"x":180.16236,"y":45.0779,"dfrac":0.85,"inc":46.02472,"ele":39.74689,"head":350.52203},{"x":193.03919,"y":48.29978,"dfrac":0.875,"inc":46.6235,"ele":40.22638,"head":350.8542},{"x":205.91769,"y":51.52207,"dfrac":0.9,"inc":47.2129,"ele":40.69649,"head":351.18703},{"x":218.79798,"y":54.74481,"dfrac":0.925,"inc":47.79308,"ele":41.15738,"head":351.5205},{"x":231.68017,"y":57.96803,"dfrac":0.95,"inc":48.36419,"ele":41.60921,"head":351.85459},{"x":244.56437,"y":61.19174,"dfrac":0.975,"inc":48.92639,"ele":42.05213,"head":352.18927},{"x":257.45069,"y":64.41599,"dfrac":1.0,"inc":49.47984,"ele":42.4863,"head":352.52452}],"fallback_curve":[{"x":-257.45069,"y":-64.41599,"dfrac":-0.0,"inc":19.29368,"ele":17.07202,"head":339.75787},{"x":-244.56437,"y":-61.19174,"dfrac":0.025,"inc":20.26089,"ele":17.91991,"head":340.05674},{"x":-231.68017,"y":-57.96803,"dfrac":0.05,"inc":21.21828,"ele":18.75799,"head":340.35683},{"x":-218.79798,"y":-54.74481,"dfrac":0.075,"inc":22.16557,"ele":19.58598,"head":340.65813},{"x":-205.91769,"y":-51.52207,"dfrac":0.1,"inc":23.10253,"ele":20.40363,"head":340.96061},{"x":-193.03919,"y":-48.29978,"dfrac":0.125,"inc":24.02893,"ele":21.21072,"head":341.26428},{"x":-180.16236,"y":-45.0779,"dfrac":0.15,"inc":24.94457,"ele":22.00705,"head":341.56913},{"x":-167.28709,"y":-41.85642,"dfrac":0.175,"inc":25.84928,"ele":22.79245,"head":341.87513},{"x":-154.41328,"y":-38.6353,"dfrac":0.2,"inc":26.7429,"ele":23.56676,"head":342.18228},{"x":-141.5408,"y":-35.41451,"dfrac":0.225,"inc":27.62531,"ele":24.32987,"head":342.49056},{"x":-128.66955,"y":-32.19404,"dfrac":0.25,"inc":28.4964,"ele":25.08166,"head":342.79997},{"x":-115.79942,"y":-28.97384,"dfrac":0.275,"inc":29.3561,"ele":25.82205,"head":343.11048},{"x":-102.93029,"y":-25.75389,"dfrac":0.3,"inc":30.20432,"ele":26.55097,"head":343.42209},{"x":-90.06205,"y":-22.53417,"dfrac":0.325,"inc":31.04104,"ele":27.26838,"head":343.73478},{"x":-77.19459,"y":-19.31464,"dfrac":0.35,"inc":31.86621,"ele":27.97426,"head":344.04853},{"x":-64.32781,"y":-16.09527,"dfrac":0.375,"inc":32.67984,"ele":28.66858,"head":344.36334},{"x":-51.46158,"y":-12.87605,"dfrac":0.4,"inc":33.48192,"ele":29.35136,"head":344.67918},{"x":-38.59579,"y":-9.65694,"dfrac":0.425,"inc":34.27247,"ele":30.02262,"head":344.99604},{"x":-25.73034,"y":-6.43791,"dfrac":0.45,"inc":35.05154,"ele":30.68239,"head":345.31391},{"x":-12.86512,"y":-3.21894,"dfrac":0.475,"inc":35.81918,"ele":31.33072,"head":345.63276},{"x":0.0,"y":-0.0,"dfrac":0.5,"inc":36.57543,"ele":31.96768,"head":345.95259},{"x":12.86512,"y":3.21894,"dfrac":0.525,"inc":37.32038,"ele":32.59333,"head":346.27337},{"x":25.73034,"y":6.43791,"dfrac":0.55,"inc":38.05411,"ele":33.20776,"head":346.59509},{"x":38.59579,"y":9.65694,"dfrac":0.575,"inc":38.77671,"ele":33.81107,"head":346.91772},{"x":51.46158,"y":12.87605,"dfrac":0.6,"inc":39.48828,"ele":34.40335,"head":347.24126},{"x":64.32781,"y":16.09527,"dfrac":0.625,"inc":40.18894,"ele":34.98471,"head":347.56568},{"x":77.19459,"y":19.31464,"dfrac":0.65,"inc":40.8788,"ele":35.55527,"head":347.89097},{"x":90.06205,"y":22.53417,"dfrac":0.675,"inc":41.55798,"ele":36.11516,"head":348.2171},{"x":102.93029,"y":25.75389,"dfrac":0.7,"inc":42.22661,"ele":36.6645,"head":348.54406},{"x":115.79942,"y":28.97384,"dfrac":0.725,"inc":42.88483,"ele":37.20343,"head":348.87182},{"x":128.66955,"y":32.19404,"dfrac":0.75,"inc":43.53277,"ele":37.73209,"head":349.20037},{"x":141.5408,"y":35.41451,"dfrac":0.775,"inc":44.17059,"ele":38.25062,"head":349.52969},{"x":154.41328,"y":38.6353,"dfrac":0.8,"inc":44.79842,"ele":38.75916,"head":349.85975},{"x":167.28709,"y":41.85642,"dfrac":0.825,"inc":45.41641,"ele":39.25786,"head":350.19054},{"x":180.16236,"y":45.0779,"dfrac":0.85,"inc":46.02472,"ele":39.74689,"head":350.52203},{"x":193.03919,"y":48.29978,"dfrac":0.875,"inc":46.6235,"ele":40.22638,"head":350.8542},{"x":205.91769,"y":51.52207,"dfrac":0.9,"inc":47.2129,"ele":40.69649,"head":351.18703},{"x":218.79798,"y":54.74481,"dfrac":0.925,"inc":47.79308,"ele":41.15738,"head":351.5205},{"x":231.68017,"y":57.96803,"dfrac":0.95,"inc":48.36419,"ele":41.60921,"head":351.85459},{"x":244.56437,"y":61.19174,"dfrac":0.975,"inc":48.92639,"ele":42.05213,"head":352.18927},{"x":257.45069,"y":64.41599,"dfrac":1.0,"inc":49.47984,"ele":42.4863,"head":352.52452}],"fallback_unc":0.3,"fallback_centre":null,"truth":[]},{"label":"Beam without a constant (XF0W3)","why":"No L1 truth for this beam: the heading is kept, incidence and elevation are withheld. The dashed curve is the opt-in catalogue estimate, which is not validated.","beam":"XF0W3","orbit":"Ascending","look":"Right","lat0":2.16348,"lon0":-73.74038,"swath_km":120.36496,"heading":347.71663,"offset":-3.67718,"corners":[[-41.56935,-91.81266],[75.91607,-65.93581],[41.57956,91.66449],[-75.92631,66.08397]],"flight":[-0.21275,0.97711],"far":[0.97711,0.21275],"anchor":"none","calibrated":false,"extrapolated":false,"n_products":0,"unc_inc":null,"unc_ele":null,"unc_head":0.15,"heading_validated":true,"crosses_dateline":false,"catalogue_incidence":45.0,"curve":[{"x":-58.7583,"y":-12.79351,"dfrac":0.0,"inc":null,"ele":null,"head":347.69734},{"x":-55.82022,"y":-12.1538,"dfrac":0.025,"inc":null,"ele":null,"head":347.69828},{"x":-52.88217,"y":-11.5141,"dfrac":0.05,"inc":null,"ele":null,"head":347.69922},{"x":-49.94414,"y":-10.8744,"dfrac":0.075,"inc":null,"ele":null,"head":347.70016},{"x":-47.00614,"y":-10.2347,"dfrac":0.1,"inc":null,"ele":null,"head":347.70111},{"x":-44.06815,"y":-9.59501,"dfrac":0.125,"inc":null,"ele":null,"head":347.70206},{"x":-41.13019,"y":-8.95532,"dfrac":0.15,"inc":null,"ele":null,"head":347.70302},{"x":-38.19224,"y":-8.31564,"dfrac":0.175,"inc":null,"ele":null,"head":347.70397},{"x":-35.25431,"y":-7.67596,"dfrac":0.2,"inc":null,"ele":null,"head":347.70493},{"x":-32.3164,"y":-7.03629,"dfrac":0.225,"inc":null,"ele":null,"head":347.70589},{"x":-29.3785,"y":-6.39661,"dfrac":0.25,"inc":null,"ele":null,"head":347.70685},{"x":-26.44061,"y":-5.75694,"dfrac":0.275,"inc":null,"ele":null,"head":347.70782},{"x":-23.50273,"y":-5.11728,"dfrac":0.3,"inc":null,"ele":null,"head":347.70879},{"x":-20.56487,"y":-4.47761,"dfrac":0.325,"inc":null,"ele":null,"head":347.70976},{"x":-17.62701,"y":-3.83795,"dfrac":0.35,"inc":null,"ele":null,"head":347.71073},{"x":-14.68917,"y":-3.19829,"dfrac":0.375,"inc":null,"ele":null,"head":347.71171},{"x":-11.75133,"y":-2.55863,"dfrac":0.4,"inc":null,"ele":null,"head":347.71269},{"x":-8.81349,"y":-1.91897,"dfrac":0.425,"inc":null,"ele":null,"head":347.71367},{"x":-5.87566,"y":-1.27931,"dfrac":0.45,"inc":null,"ele":null,"head":347.71466},{"x":-2.93783,"y":-0.63966,"dfrac":0.475,"inc":null,"ele":null,"head":347.71564},{"x":0.0,"y":0.0,"dfrac":0.5,"inc":null,"ele":null,"head":347.71663},{"x":2.93783,"y":0.63966,"dfrac":0.525,"inc":null,"ele":null,"head":347.71763},{"x":5.87566,"y":1.27931,"dfrac":0.55,"inc":null,"ele":null,"head":347.71862},{"x":8.81349,"y":1.91897,"dfrac":0.575,"inc":null,"ele":null,"head":347.71962},{"x":11.75133,"y":2.55863,"dfrac":0.6,"inc":null,"ele":null,"head":347.72062},{"x":14.68917,"y":3.19829,"dfrac":0.625,"inc":null,"ele":null,"head":347.72162},{"x":17.62701,"y":3.83795,"dfrac":0.65,"inc":null,"ele":null,"head":347.72263},{"x":20.56487,"y":4.47761,"dfrac":0.675,"inc":null,"ele":null,"head":347.72364},{"x":23.50273,"y":5.11728,"dfrac":0.7,"inc":null,"ele":null,"head":347.72465},{"x":26.44061,"y":5.75694,"dfrac":0.725,"inc":null,"ele":null,"head":347.72567},{"x":29.3785,"y":6.39661,"dfrac":0.75,"inc":null,"ele":null,"head":347.72668},{"x":32.3164,"y":7.03629,"dfrac":0.775,"inc":null,"ele":null,"head":347.7277},{"x":35.25431,"y":7.67596,"dfrac":0.8,"inc":null,"ele":null,"head":347.72872},{"x":38.19224,"y":8.31564,"dfrac":0.825,"inc":null,"ele":null,"head":347.72975},{"x":41.13019,"y":8.95532,"dfrac":0.85,"inc":null,"ele":null,"head":347.73078},{"x":44.06815,"y":9.59501,"dfrac":0.875,"inc":null,"ele":null,"head":347.73181},{"x":47.00614,"y":10.2347,"dfrac":0.9,"inc":null,"ele":null,"head":347.73284},{"x":49.94414,"y":10.8744,"dfrac":0.925,"inc":null,"ele":null,"head":347.73387},{"x":52.88217,"y":11.5141,"dfrac":0.95,"inc":null,"ele":null,"head":347.73491},{"x":55.82022,"y":12.1538,"dfrac":0.975,"inc":null,"ele":null,"head":347.73595},{"x":58.7583,"y":12.79351,"dfrac":1.0,"inc":null,"ele":null,"head":347.73699}],"fallback_curve":[{"x":-58.7583,"y":-12.79351,"dfrac":0.0,"inc":39.55842,"ele":34.49257,"head":347.69734},{"x":-55.82022,"y":-12.1538,"dfrac":0.025,"inc":39.71887,"ele":34.62598,"head":347.69828},{"x":-52.88217,"y":-11.5141,"dfrac":0.05,"inc":39.87875,"ele":34.75883,"head":347.69922},{"x":-49.94414,"y":-10.8744,"dfrac":0.075,"inc":40.03807,"ele":34.89111,"head":347.70016},{"x":-47.00614,"y":-10.2347,"dfrac":0.1,"inc":40.19682,"ele":35.02283,"head":347.70111},{"x":-44.06815,"y":-9.59501,"dfrac":0.125,"inc":40.35502,"ele":35.15399,"head":347.70206},{"x":-41.13019,"y":-8.95532,"dfrac":0.15,"inc":40.51265,"ele":35.28459,"head":347.70302},{"x":-38.19224,"y":-8.31564,"dfrac":0.175,"inc":40.66972,"ele":35.41463,"head":347.70397},{"x":-35.25431,"y":-7.67596,"dfrac":0.2,"inc":40.82624,"ele":35.54411,"head":347.70493},{"x":-32.3164,"y":-7.03629,"dfrac":0.225,"inc":40.9822,"ele":35.67304,"head":347.70589},{"x":-29.3785,"y":-6.39661,"dfrac":0.25,"inc":41.13761,"ele":35.80141,"head":347.70685},{"x":-26.44061,"y":-5.75694,"dfrac":0.275,"inc":41.29246,"ele":35.92923,"head":347.70782},{"x":-23.50273,"y":-5.11728,"dfrac":0.3,"inc":41.44676,"ele":36.05649,"head":347.70879},{"x":-20.56487,"y":-4.47761,"dfrac":0.325,"inc":41.60051,"ele":36.18321,"head":347.70976},{"x":-17.62701,"y":-3.83795,"dfrac":0.35,"inc":41.75372,"ele":36.30938,"head":347.71073},{"x":-14.68917,"y":-3.19829,"dfrac":0.375,"inc":41.90638,"ele":36.43501,"head":347.71171},{"x":-11.75133,"y":-2.55863,"dfrac":0.4,"inc":42.05849,"ele":36.56008,"head":347.71269},{"x":-8.81349,"y":-1.91897,"dfrac":0.425,"inc":42.21006,"ele":36.68462,"head":347.71367},{"x":-5.87566,"y":-1.27931,"dfrac":0.45,"inc":42.36109,"ele":36.80861,"head":347.71466},{"x":-2.93783,"y":-0.63966,"dfrac":0.475,"inc":42.51157,"ele":36.93206,"head":347.71564},{"x":0.0,"y":0.0,"dfrac":0.5,"inc":42.66152,"ele":37.05498,"head":347.71663},{"x":2.93783,"y":0.63966,"dfrac":0.525,"inc":42.81093,"ele":37.17736,"head":347.71763},{"x":5.87566,"y":1.27931,"dfrac":0.55,"inc":42.95981,"ele":37.2992,"head":347.71862},{"x":8.81349,"y":1.91897,"dfrac":0.575,"inc":43.10815,"ele":37.42051,"head":347.71962},{"x":11.75133,"y":2.55863,"dfrac":0.6,"inc":43.25596,"ele":37.54128,"head":347.72062},{"x":14.68917,"y":3.19829,"dfrac":0.625,"inc":43.40324,"ele":37.66153,"head":347.72162},{"x":17.62701,"y":3.83795,"dfrac":0.65,"inc":43.54999,"ele":37.78125,"head":347.72263},{"x":20.56487,"y":4.47761,"dfrac":0.675,"inc":43.69622,"ele":37.90044,"head":347.72364},{"x":23.50273,"y":5.11728,"dfrac":0.7,"inc":43.84192,"ele":38.0191,"head":347.72465},{"x":26.44061,"y":5.75694,"dfrac":0.725,"inc":43.9871,"ele":38.13724,"head":347.72567},{"x":29.3785,"y":6.39661,"dfrac":0.75,"inc":44.13175,"ele":38.25487,"head":347.72668},{"x":32.3164,"y":7.03629,"dfrac":0.775,"inc":44.27589,"ele":38.37197,"head":347.7277},{"x":35.25431,"y":7.67596,"dfrac":0.8,"inc":44.4195,"ele":38.48855,"head":347.72872},{"x":38.19224,"y":8.31564,"dfrac":0.825,"inc":44.56261,"ele":38.60461,"head":347.72975},{"x":41.13019,"y":8.95532,"dfrac":0.85,"inc":44.70519,"ele":38.72017,"head":347.73078},{"x":44.06815,"y":9.59501,"dfrac":0.875,"inc":44.84726,"ele":38.83521,"head":347.73181},{"x":47.00614,"y":10.2347,"dfrac":0.9,"inc":44.98883,"ele":38.94973,"head":347.73284},{"x":49.94414,"y":10.8744,"dfrac":0.925,"inc":45.12988,"ele":39.06375,"head":347.73387},{"x":52.88217,"y":11.5141,"dfrac":0.95,"inc":45.27042,"ele":39.17726,"head":347.73491},{"x":55.82022,"y":12.1538,"dfrac":0.975,"inc":45.41046,"ele":39.29027,"head":347.73595},{"x":58.7583,"y":12.79351,"dfrac":1.0,"inc":45.55,"ele":39.40277,"head":347.73699}],"fallback_unc":0.3,"fallback_centre":{"inc":42.66152,"ele":37.05498},"truth":[]}],"day":{"day":"2026-12-01","rows":253,"positions":72,"left":0,"with_angles":14,"with_fallback":253,"heading":253,"extrapolated":8,"table":[{"position":"XF0W3","rows":23,"left":0,"calibrated":false,"with_angles":0,"with_fallback":23,"extrapolated":0,"lat_min":-16.60341,"lat_max":44.71522},{"position":"F0W3","rows":21,"left":0,"calibrated":false,"with_angles":0,"with_fallback":21,"extrapolated":0,"lat_min":7.45189,"lat_max":69.51945},{"position":"XF0W2","rows":21,"left":0,"calibrated":false,"with_angles":0,"with_fallback":21,"extrapolated":0,"lat_min":-18.55006,"lat_max":60.14463},{"position":"XF0W1","rows":16,"left":0,"calibrated":false,"with_angles":0,"with_fallback":16,"extrapolated":0,"lat_min":-18.43912,"lat_max":40.52676},{"position":"DVWF","rows":12,"left":0,"calibrated":false,"with_angles":0,"with_fallback":12,"extrapolated":0,"lat_min":-6.27756,"lat_max":66.84104},{"position":"MF23W","rows":11,"left":0,"calibrated":false,"with_angles":0,"with_fallback":11,"extrapolated":0,"lat_min":-20.91507,"lat_max":56.09003},{"position":"U6W2","rows":10,"left":0,"calibrated":false,"with_angles":0,"with_fallback":10,"extrapolated":0,"lat_min":-29.26504,"lat_max":51.20198},{"position":"SCWA","rows":9,"left":0,"calibrated":true,"with_angles":9,"with_fallback":9,"extrapolated":5,"lat_min":-64.35663,"lat_max":81.50809},{"position":"F0W1","rows":8,"left":0,"calibrated":false,"with_angles":0,"with_fallback":8,"extrapolated":0,"lat_min":-4.11315,"lat_max":13.14955},{"position":"U15W2","rows":6,"left":0,"calibrated":false,"with_angles":0,"with_fallback":6,"extrapolated":0,"lat_min":-12.83267,"lat_max":27.27529},{"position":"U4W2","rows":5,"left":0,"calibrated":false,"with_angles":0,"with_fallback":5,"extrapolated":0,"lat_min":28.26183,"lat_max":62.35474},{"position":"U10W2","rows":4,"left":0,"calibrated":false,"with_angles":0,"with_fallback":4,"extrapolated":0,"lat_min":40.88306,"lat_max":57.38646},{"position":"U12","rows":4,"left":0,"calibrated":false,"with_angles":0,"with_fallback":4,"extrapolated":0,"lat_min":4.26452,"lat_max":56.34994},{"position":"U1W2","rows":4,"left":0,"calibrated":false,"with_angles":0,"with_fallback":4,"extrapolated":0,"lat_min":8.61286,"lat_max":55.02287}]}};
+(function(){
+"use strict";
+const NS="http://www.w3.org/2000/svg";
+const $=(s,r=document)=>r.querySelector(s);
+const fmt=(x,d=3)=>x==null||Number.isNaN(x)?"–":Number(x).toFixed(d);
+const intf=x=>x==null?"–":Math.round(x).toLocaleString("en-US");
+const deg=r=>r*180/Math.PI, rad=d=>d*Math.PI/180;
+const col=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function h(tag,attrs,...kids){const e=document.createElement(tag);for(const k in attrs||{}){if(k==="class")e.className=attrs[k];else e.setAttribute(k,attrs[k]);}
+  for(const c of kids){if(c==null)continue;e.append(c.nodeType?c:document.createTextNode(String(c)));}return e;}
+function s(tag,attrs,text){const e=document.createElementNS(NS,tag);for(const k in attrs||{})e.setAttribute(k,attrs[k]);if(text!=null)e.textContent=text;return e;}
+const get=(o,p)=>p.split(".").reduce((a,k)=>a==null?a:a[k],o);
+
+/* ---- theme ---- */
+const root=document.documentElement;
+$("#theme").addEventListener("click",()=>{
+  const dark=root.dataset.theme?root.dataset.theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;
+  root.dataset.theme=dark?"light":"dark";
+});
+
+/* ---- prose numbers: every data-k element is filled from D ---- */
+document.querySelectorAll("[data-k]").forEach(e=>{
+  let v=get(D,e.dataset.k);if(v==null){e.textContent="–";return;}
+  if("pct" in e.dataset)v*=100;
+  const d=e.dataset.d!=null?+e.dataset.d:null;
+  let t="int" in e.dataset?intf(v):typeof v==="number"?fmt(v,d==null?3:d):String(v);
+  if("sign" in e.dataset&&v>0)t="+"+t;
+  if("pct" in e.dataset)t+="%";
+  e.textContent=t;
+});
+
+/* ---- tooltip ---- */
+const tip=$("#tip");
+function showTip(ev,head,rows){
+  tip.replaceChildren(h("div",{class:"h"},head),...rows.map(r=>h("div",{class:"r"},
+    h("span",{},r.color?(()=>{const i=h("i");i.style.background=r.color;return i;})():null,r.name),h("b",{},r.value))));
+  tip.style.opacity=1;
+  const w=tip.offsetWidth,hh=tip.offsetHeight;
+  let x=ev.clientX+14,y=ev.clientY+14;
+  if(x+w>innerWidth-8)x=ev.clientX-w-14;if(y+hh>innerHeight-8)y=ev.clientY-hh-14;
+  tip.style.left=Math.max(4,x)+"px";tip.style.top=Math.max(4,y)+"px";
+}
+const hideTip=()=>{tip.style.opacity=0;};
+function focusPoint(node){const r=node.getBoundingClientRect();return{clientX:r.left+r.width/2,clientY:r.top+r.height/3};}
+function bindTip(node,head,rows){
+  node.addEventListener("pointermove",e=>showTip(e,head,rows));
+  node.addEventListener("pointerleave",hideTip);
+  node.addEventListener("focus",()=>showTip(focusPoint(node),head,rows));
+  node.addEventListener("blur",hideTip);
+}
+
+/* ---- scales ---- */
+/* round-number axis: a step of 1, 2, 2.5 or 5 times a power of ten, about 4 intervals */
+function niceScale(v,n=4){
+  if(!(v>0))return{max:1,step:.25,dec:2};
+  const raw=v/n,mag=Math.pow(10,Math.floor(Math.log10(raw)));
+  const step=[1,2,2.5,5,10].map(k=>k*mag).find(x=>x>=raw*0.999);
+  let dec=Math.max(0,Math.ceil(-Math.log10(step)-1e-9));
+  while(Math.abs(step*Math.pow(10,dec)-Math.round(step*Math.pow(10,dec)))>1e-6)dec++;
+  return{max:step*Math.ceil(v/step-1e-9),step,dec};
+}
+
+function legend(el,items){el.replaceChildren(...items.map(it=>{const i=h("i",{class:it.line?"ln":""});i.style.background=it.color;return h("span",{},i,it.name);}));}
+
+/* ---- grouped vertical bars: categories on x, one bar per series ---- */
+function groupBars(el,{cats,series,ymax,unit="",labels=false,height=250,digits=3,note}){
+  const W=640,H=height,m={l:44,r:10,t:12,b:34},iw=W-m.l-m.r,ih=H-m.t-m.b;
+  const sc=niceScale(ymax||Math.max(...series.flatMap(x=>x.values.filter(v=>v!=null)))),mx=ymax||sc.max;
+  const svg=s("svg",{viewBox:`0 0 ${W} ${H}`,role:"img"});
+  for(let t=0;t<=mx+sc.step*1e-6;t+=sc.step){const y=m.t+ih-ih*t/mx;
+    svg.append(s("line",{x1:m.l,x2:W-m.r,y1:y,y2:y,stroke:col("--grid"),"stroke-width":1}));
+    svg.append(s("text",{x:m.l-6,y:y+4,"text-anchor":"end"},t.toFixed(sc.dec)));}
+  const band=iw/cats.length,bw=Math.min(24,(band*0.72)/series.length),gap=2;
+  cats.forEach((c,i)=>{
+    const cx=m.l+band*(i+.5),tot=series.length*bw+(series.length-1)*gap;
+    series.forEach((se,j)=>{const v=se.values[i];if(v==null)return;
+      const bh=Math.max(1,ih*v/mx),x=cx-tot/2+j*(bw+gap),y=m.t+ih-bh;
+      svg.append(s("path",{d:`M${x},${m.t+ih}V${y+4}Q${x},${y} ${x+4},${y}H${x+bw-4}Q${x+bw},${y} ${x+bw},${y+4}V${m.t+ih}Z`,fill:se.color}));
+      if(labels)svg.append(s("text",{x:x+bw/2,y:y-4,"text-anchor":"middle",class:"val"},fmt(v,v<1?2:1)));});
+    svg.append(s("text",{x:cx,y:H-m.b+16,"text-anchor":"middle"},c));
+    const hit=s("rect",{x:m.l+band*i,y:m.t,width:band,height:ih,class:"hit",tabindex:0,role:"img",
+      "aria-label":c+": "+series.map(se=>se.name+" "+fmt(se.values[i],digits)).join(", ")});
+    bindTip(hit,c,series.map(se=>({name:se.name,color:se.color,value:se.values[i]==null?"–":fmt(se.values[i],digits)+unit})));
+    svg.append(hit);});
+  svg.append(s("line",{x1:m.l,x2:W-m.r,y1:m.t+ih,y2:m.t+ih,stroke:col("--text-3"),"stroke-width":1}));
+  el.replaceChildren(svg);if(note)el.append(h("p",{class:"small"},note));
+}
+
+/* ---- horizontal bars, one series, value at the tip ---- */
+function hBars(el,rows,{unit="",digits=0,max,rowH=24,labelW=104,colorOf}){
+  const W=640,m={l:labelW,r:56,t:4,b:4},H=m.t+m.b+rows.length*rowH,iw=W-m.l-m.r;
+  const mx=max||Math.max(...rows.map(r=>r.value)),svg=s("svg",{viewBox:`0 0 ${W} ${H}`,role:"img"});
+  rows.forEach((r,i)=>{const y=m.t+i*rowH+3,bw=Math.max(2,iw*r.value/mx),c=colorOf?colorOf(r):(r.color||col("--s1"));
+    svg.append(s("text",{x:m.l-8,y:y+12,"text-anchor":"end"},r.label));
+    svg.append(s("path",{d:`M${m.l},${y}H${m.l+bw-4}Q${m.l+bw},${y} ${m.l+bw},${y+4}V${y+14}Q${m.l+bw},${y+18} ${m.l+bw-4},${y+18}H${m.l}Z`,fill:c,opacity:r.dim?0.45:1}));
+    svg.append(s("text",{x:m.l+bw+6,y:y+13,class:"val"},r.value.toLocaleString("en-US",{maximumFractionDigits:digits})+unit));
+    const hit=s("rect",{x:0,y:y-2,width:W,height:rowH-2,class:"hit",tabindex:0,"aria-label":r.label+": "+r.value+unit});
+    bindTip(hit,r.label,(r.tip||[]).concat([{name:r.valueName||"Value",color:c,value:r.value.toLocaleString("en-US")+unit}]));svg.append(hit);});
+  el.replaceChildren(svg);
+}
+
+/* ---- tables ---- */
+function table(el,cols,rows){
+  const t=h("table",{},h("thead",{},h("tr",{},...cols.map(c=>h("th",{class:c.n?"n":""},c.h)))),
+    h("tbody",{},...rows.map(r=>h("tr",{},...cols.map(c=>{const v=c.f?c.f(r):r[c.k];const td=h("td",{class:c.n?"n":""});
+      if(v&&v.nodeType)td.append(v);else td.textContent=v==null?"–":String(v);return td;})))));
+  el.replaceChildren(t);
+}
+const pill=(cls,txt)=>h("span",{class:"pill "+cls},txt);
+
+/* ---- line chart: x numeric, series of points or dots ---- */
+function lineChart(el,{series,xmin,xmax,xstep,ymin,ymax,ystep,xlabel,ylabel,digits=1,unit=""}){
+  const W=640,H=300,m={l:52,r:12,t:12,b:44},iw=W-m.l-m.r,ih=H-m.t-m.b;
+  const X=x=>m.l+iw*(x-xmin)/(xmax-xmin),Y=y=>m.t+ih-ih*(y-ymin)/(ymax-ymin);
+  const svg=s("svg",{viewBox:`0 0 ${W} ${H}`,role:"img"});
+  for(let v=ymin;v<=ymax+1e-9;v+=ystep){svg.append(s("line",{x1:m.l,x2:W-m.r,y1:Y(v),y2:Y(v),stroke:col("--grid")}));
+    svg.append(s("text",{x:m.l-6,y:Y(v)+4,"text-anchor":"end"},v.toFixed(0)));}
+  for(let v=xmin;v<=xmax+1e-9;v+=xstep)svg.append(s("text",{x:X(v),y:H-m.b+16,"text-anchor":"middle"},v+"°"));
+  svg.append(s("text",{x:m.l+iw/2,y:H-6,"text-anchor":"middle",class:"ttl"},xlabel));
+  svg.append(s("text",{x:12,y:m.t+ih/2,"text-anchor":"middle",class:"ttl",transform:`rotate(-90 12 ${m.t+ih/2})`},ylabel));
+  series.forEach(se=>{
+    if(se.dots)se.points.forEach(p=>svg.append(s("circle",se.ring?{cx:X(p[0]),cy:Y(p[1]),r:6.5,fill:"none",stroke:se.color,"stroke-width":2}:{cx:X(p[0]),cy:Y(p[1]),r:3.5,fill:se.color,stroke:col("--surface"),"stroke-width":1.5})));
+    else svg.append(s("path",{d:se.points.map((p,i)=>(i?"L":"M")+X(p[0])+","+Y(p[1])).join(""),stroke:se.color,"stroke-width":2,fill:"none",
+      "stroke-linecap":"round","stroke-linejoin":"round"}));});
+  const hit=s("rect",{x:m.l,y:m.t,width:iw,height:ih,class:"hit",tabindex:0,"aria-label":ylabel+" against "+xlabel});
+  hit.addEventListener("pointermove",e=>{const r=hit.getBoundingClientRect(),x=xmin+(xmax-xmin)*(e.clientX-r.left)/r.width;
+    const rows=series.map(se=>{let best=null;se.points.forEach(p=>{if(best==null||Math.abs(p[0]-x)<Math.abs(best[0]-x))best=p;});
+      return best&&Math.abs(best[0]-x)<=(se.dots?3:2)?{name:se.name,color:se.color,value:fmt(best[1],digits)+unit}:null;}).filter(Boolean);
+    if(rows.length)showTip(e,fmt(x,0)+"°",rows);else hideTip();});
+  hit.addEventListener("pointerleave",hideTip);svg.append(hit);
+  el.replaceChildren(svg);
+}
+
+/* ---- KPIs ---- */
+const H=D.heading.overall,L=D.lopo.overall,C=D.catalogue,M=D.meta;
+const blue=()=>col("--s1"),orange=()=>col("--s2"),aqua=()=>col("--s3");
+function kpi(l,v,n){return h("div",{class:"kpi"},h("div",{class:"l"},l),h("div",{class:"v"},v),h("div",{class:"n"},n));}
+$("#kpis").replaceChildren(
+  kpi("Heading, scene centre",fmt(H.rmse,3)+"°","RMSE vs the L1 grid, "+intf(H.n)+" products"),
+  kpi("Heading, any point",fmt(H.cells,3)+"°","every sampled point of the scene"),
+  kpi("Incidence",fmt(L.incidence,3)+"°","held out, SCWA, "+intf(L.products)+" products"),
+  kpi("Elevation",fmt(L.elevation,3)+"°","held out, same nodes"),
+  kpi("Truth",intf(M.matched),"L1 products matched to a segment, "+intf(M.truth_nodes)+" nodes"),
+  kpi("On a measured beam",fmt(C.calibrated_share*100,1)+"%","of the "+intf(C.total)+" catalogue entries"));
+
+/* ---- how it works ---- */
+$("#flatnote").innerHTML="A flat local frame for the cross-track position left <b>"+fmt(M.flat_frame.incidence,3)+"° incidence / "+fmt(M.flat_frame.elevation,3)+
+  "° elevation</b> RMSE on SCWA, because the range lines of a 520 km scene bend by about 1 km in it (growing with latitude). On the sphere they are straight: <b>"+
+  fmt(L.incidence,3)+"° / "+fmt(L.elevation,3)+"°</b>. The earlier figure was measured while the model was developed and is not reproduced by this page.";
+
+/* ---- section 1: catalogue label against measured ---- */
+table($("#t_label"),[{h:"Beam",k:"beam"},{h:"Catalogue integer",f:r=>fmt(r.catalogue_incidence,0),n:1},{h:"Measured far edge",f:r=>fmt(r.far_incidence,2),n:1},
+  {h:"Difference",f:r=>fmt(r.far_incidence-r.catalogue_incidence,2),n:1},{h:"Products",k:"products",n:1}],D.lopo.by_beam);
+
+/* ---- section 3: calibration ---- */
+$("#flow").replaceChildren(
+  ...[["L1 archive",intf(M.archive_listing),"products listed"],["Readable",intf(M.readable),"product.xml parsed"],["Matched",intf(M.matched),"to a catalogue segment (imageId + time overlap)"],
+      ["Sampled",intf(M.truth_nodes),"nodes: 3 lines × 41 range pixels"],["Fitted",String(M.beams_calibrated),"beams, one constant each"],
+      ["Held out",String(L.beams.length),"beam with 5+ products, leave-one-product-out"]]
+   .flatMap((b,i)=>[...(i?[h("span",{class:"a"},"→")]:[]),h("div",{class:"b"},b[0],h("b",{},b[1]),b[2])]));
+const R=M.reader;
+$("#kv_reader").replaceChildren(...[
+  [fmt(R.edge_incidence_mean_abs,3)+"°","incidence at the product edges, geometry against the annotated near / far (max "+fmt(R.edge_incidence_max,3)+"°)"],
+  [(R.sat_height_bias_km>=0?"+":"")+fmt(R.sat_height_bias_km,3)+" km","satellite height, geometry minus annotation (sd "+fmt(R.sat_height_sd_km,3)+" km)"],
+  [fmt(R.overlap_median,2),"median time overlap of a product with its catalogue segment"],
+  [intf(M.left_products),"matched products are left-looking"]].map(x=>h("div",{},h("b",{},x[0]),h("span",{},x[1]))));
+table($("#t_beams"),[{h:"Beam",k:"beam"},{h:"Products",k:"products",n:1},{h:"Latitude range",f:r=>fmt(r.lat_min,0)+" to "+fmt(r.lat_max,0)},
+  {h:"eps_far",f:r=>fmt(r.eps_far,3)+"°",n:1},{h:"Held-out incidence",f:r=>fmt(r.lopo_inc,3),n:1},{h:"Held-out elevation",f:r=>fmt(r.lopo_ele,3),n:1}],D.lopo.by_beam);
+function drawHeight(){
+  const A=D.height.series.Ascending,Dd=D.height.series.Descending;
+  legend($("#lg_h"),[{name:"Ascending, truth",color:blue()},{name:"Ascending, model",color:blue(),line:1},{name:"Descending, truth",color:orange()},{name:"Descending, model",color:orange(),line:1}]);
+  const all=[...A.points,...Dd.points,...A.model,...Dd.model].map(p=>p[1]);
+  const lo=Math.floor(Math.min(...all)-1),hi=Math.ceil(Math.max(...all)+1);
+  lineChart($("#c_height"),{series:[{name:"Ascending, model",color:blue(),points:A.model},{name:"Ascending, truth",color:blue(),points:A.points,dots:1},
+    {name:"Descending, model",color:orange(),points:Dd.model},{name:"Descending, truth",color:orange(),points:Dd.points,dots:1,ring:1}],
+    xmin:-60,xmax:60,xstep:20,ymin:lo,ymax:hi,ystep:(hi-lo>12?5:2),xlabel:"latitude of the node",ylabel:"satellite height above the ellipsoid, km",digits:2,unit:" km"});
+}
+
+/* ---- section 4: evaluation ---- */
+$("#kv_head").replaceChildren(
+  ...[[fmt(H.rmse,3)+"°","footprint heading at the scene centre, RMSE per product (bias "+(H.bias>=0?"+":"")+fmt(H.bias,3)+"°, p95 "+fmt(H.p95,3)+"°, max "+fmt(H.max,3)+"°)"],
+      [fmt(H.yardstick_rmse,2)+"°","circular-orbit azimuth the offset is measured against: the poorer yardstick"],
+      [fmt(H.point,3)+"°","at the range pixels of the middle chord (the heading at a point)"],
+      [fmt(H.cells,3)+"°","over every sampled point, three along-track positions (max "+fmt(H.cells_max,2)+"°)"],
+      [fmt(H.left_rmse,3)+"°","the "+H.left+" left-looking products, scene centre"]]
+  .map(x=>h("div",{},h("b",{},x[0]),h("span",{},x[1]))));
+function drawHeading(){
+  const hi=D.heading.hist,cats=hi.counts.map((_,i)=>fmt((hi.edges[i]+hi.edges[i+1])/2,2));
+  groupBars($("#c_hist"),{cats:cats.map((c,i)=>i%2===0?c:""),series:[{name:"Products",color:blue(),values:hi.counts}],height:230,digits:0,unit:" products"});
+  $("#c_hist").querySelectorAll(".hit").forEach((r,i)=>{bindTip(r,fmt(hi.edges[i],2)+"° to "+fmt(hi.edges[i+1],2)+"°",[{name:"Products",color:blue(),value:intf(hi.counts[i])}]);});
+  const bl=D.heading.by_lat;
+  legend($("#lg_hlat"),[{name:"Scene centre",color:blue()},{name:"Range pixels",color:aqua()},{name:"Every sampled point",color:orange()}]);
+  groupBars($("#c_hlat"),{cats:bl.map(b=>b.band+"°"),series:[{name:"Scene centre",color:blue(),values:bl.map(b=>b.footprint)},
+    {name:"Range pixels",color:aqua(),values:bl.map(b=>b.point)},{name:"Every sampled point",color:orange(),values:bl.map(b=>b.cells)}],unit:"°",labels:true,height:240,digits:3});
+}
+table($("#t_head"),[{h:"Group",k:"g"},{h:"Products",k:"n",n:1},{h:"Centre RMSE",f:r=>fmt(r.fp,3),n:1},{h:"Bias",f:r=>fmt(r.bias,3),n:1},{h:"Range pixels",f:r=>fmt(r.pt,3),n:1},
+  {h:"Every point",f:r=>fmt(r.ce,3),n:1},{h:"Orbit yardstick",f:r=>fmt(r.yard,2),n:1}],
+  [...D.heading.by_lat.map(b=>({g:"|lat| "+b.band+"°",n:b.n,fp:b.footprint,pt:b.point,ce:b.cells,yard:b.yardstick})),
+   ...D.heading.by_group.map(b=>({g:b.group,n:b.n,fp:b.rmse,bias:b.bias,ce:b.cells}))]);
+
+$("#kv_inc").replaceChildren(
+  ...[[fmt(L.incidence,3)+"°","incidence RMSE, held out ("+L.beams.join(", ")+", "+intf(L.products)+" products, "+intf(L.nodes)+" nodes)"],
+      [fmt(L.elevation,3)+"°","elevation RMSE, held out"],
+      [(L.bias>=0?"+":"")+fmt(L.bias,4)+"°","incidence bias"],
+      [D.lopo.by_group.map(g=>g.group.slice(0,3)+". "+fmt(g.incidence,3)).join(" · ")+"°","by pass: no pass dependence"]]
+  .map(x=>h("div",{},h("b",{},x[0]),h("span",{},x[1]))));
+function drawLopo(){
+  const bl=D.lopo.by_lat;legend($("#lg_lat"),[{name:"Incidence",color:blue()},{name:"Elevation",color:aqua()}]);
+  groupBars($("#c_lat"),{cats:bl.map(b=>b.band+"°"),series:[{name:"Incidence",color:blue(),values:bl.map(b=>b.incidence)},
+    {name:"Elevation",color:aqua(),values:bl.map(b=>b.elevation)}],unit:"°",labels:true,height:240,
+    note:"Products per band: "+bl.map(b=>b.band+"° "+b.products).join(", ")+". The last band has few."});
+  const bp=D.lopo.by_pos;legend($("#lg_pos"),[{name:"Incidence",color:blue()},{name:"Elevation",color:aqua()}]);
+  groupBars($("#c_pos"),{cats:bp.map(b=>b.position.replace(" (near)","").replace(" (far)","")),series:[{name:"Incidence",color:blue(),values:bp.map(b=>b.incidence)},
+    {name:"Elevation",color:aqua(),values:bp.map(b=>b.elevation)}],unit:"°",labels:true,height:240,note:"Near range 0, far range 1."});
+}
+table($("#t_lopo"),[{h:"Group",k:"g"},{h:"Nodes",f:r=>intf(r.nodes),n:1},{h:"Incidence RMSE",f:r=>fmt(r.i,3),n:1},{h:"Elevation RMSE",f:r=>fmt(r.e,3),n:1},{h:"Incidence bias",f:r=>fmt(r.b,3),n:1}],
+  [...D.lopo.by_lat.map(b=>({g:"|lat| "+b.band+"°",nodes:b.nodes,i:b.incidence,e:b.elevation,b:b.bias})),
+   ...D.lopo.by_pos.map(b=>({g:"dfrac "+b.position,i:b.incidence,e:b.elevation})),
+   ...D.lopo.by_group.map(b=>({g:b.group,nodes:b.nodes,i:b.incidence,e:b.elevation,b:b.bias}))]);
+function drawAnchors(){
+  const a=D.anchors;legend($("#lg_anchor"),[{name:"anchor=beam (measured constant)",color:blue()},{name:"anchor=catalogue (flagged estimate)",color:orange()}]);
+  groupBars($("#c_anchor"),{cats:a.map(r=>r.beam+" ("+r.products+")"),series:[{name:"anchor=beam",color:blue(),values:a.map(r=>r.beam_rmse)},
+    {name:"anchor=catalogue",color:orange(),values:a.map(r=>r.catalogue_rmse)}],unit:"°",labels:true,height:240,digits:3,
+    note:"Products in brackets. Bias of the catalogue estimate: "+a.map(r=>r.beam+" "+(r.catalogue_bias>=0?"+":"")+fmt(r.catalogue_bias,2)+"°").join(", ")+"."});
+}
+
+/* ---- section 5: coverage ---- */
+$("#kv_cov").replaceChildren(...[
+  [fmt(C.calibrated_share*100,1)+"%","of the catalogue is on a beam with a measured constant (SCWA, SCNA, SCNB, SCWB)"],
+  [fmt(C.solid_share*100,1)+"%","is on a well-measured beam (20+ products) within 10° of its latitude range"],
+  [fmt(C.in_range_share*100,0)+"%","lies between "+M.constants.validated_lat[0]+"° and +"+M.constants.validated_lat[1]+"° of latitude"],
+  [fmt(C.above_67*100,0)+"%","is above 67° (|latitude|): nothing validated there"]].map(x=>h("div",{},h("b",{},x[0]),h("span",{},x[1]))));
+function drawCoverage(){
+  legend($("#lg_pos2"),[{name:"Measured constant",color:blue()},{name:"No constant",color:orange()}]);
+  hBars($("#c_positions"),C.positions.map(p=>({label:p.position,value:p.products,valueName:"Entries",
+    tip:[{name:"Share of the catalogue",value:fmt(p.share*100,1)+"%"},{name:"Left-looking",value:fmt(p.left*100,1)+"%"},{name:"Catalogue integer",value:String(p.incidence_label)+"°"},
+         {name:"Beam mode",value:p.mode}],cal:p.calibrated})),{labelW:70,colorOf:r=>r.cal?blue():orange()});
+  const b=C.bands;legend($("#lg_cov"),[{name:"Share of the catalogue",color:blue()},{name:"On a measured beam",color:aqua()},{name:"On a well-measured beam, in range",color:orange()}]);
+  groupBars($("#c_cov"),{cats:b.map(x=>x.band+"°"),series:[{name:"Share of the catalogue",color:blue(),values:b.map(x=>x.share*100)},
+    {name:"On a measured beam",color:aqua(),values:b.map(x=>x.beam*100)},{name:"On a well-measured beam, in range",color:orange(),values:b.map(x=>x.solid*100)}],
+    unit:"%",labels:true,height:250,digits:1,ymax:100});
+}
+$("#uncov").textContent=C.uncovered.map(u=>u.position+" ("+intf(u.products)+")").join(", ");
+
+/* ---- section 6: the sample day ---- */
+const Dd=D.day;
+$("#kv_day").replaceChildren(...[[intf(Dd.rows),"entries on "+Dd.day+", "+Dd.positions+" beam positions"],
+  [intf(Dd.with_angles),"get incidence and elevation by default ("+fmt(100*Dd.with_angles/Dd.rows,1)+"%)"],
+  [intf(Dd.with_fallback),"with the opt-in catalogue estimate (flagged)"],
+  [intf(Dd.heading),"get a heading: every entry"],
+  [intf(Dd.left),"are left-looking, "+intf(Dd.extrapolated)+" rows are extrapolated"]].map(x=>h("div",{},h("b",{},x[0]),h("span",{},x[1]))));
+table($("#t_day"),[{h:"Beam",k:"position"},{h:"Entries",k:"rows",n:1},{h:"Left",k:"left",n:1},
+  {h:"Constant",f:r=>r.calibrated?pill("ok","✓ measured"):pill("no","✗ none")},{h:"Angles by default",k:"with_angles",n:1},{h:"With estimate",k:"with_fallback",n:1},
+  {h:"Extrapolated",k:"extrapolated",n:1},{h:"Latitude",f:r=>fmt(r.lat_min,0)+" to "+fmt(r.lat_max,0)}],Dd.table);
+
+/* ---- explorer ---- */
+const sel=$("#sample"),rng=$("#dfrac");
+D.samples.forEach((x,i)=>sel.append(h("option",{value:i},x.label+" – "+x.beam+", "+x.orbit.slice(0,4).toLowerCase()+", "+x.look.toLowerCase()+", "+fmt(x.lat0,0)+"°")));
+function at(curve,key,t){   /* the library's answer at dfrac t, linear between the 41 sampled positions */
+  if(!curve||!curve.length)return null;
+  let i=0;while(i<curve.length-2&&curve[i+1].dfrac<t)i++;
+  const a=curve[i],b=curve[Math.min(i+1,curve.length-1)];if(a[key]==null||b[key]==null)return null;
+  const u=b.dfrac===a.dfrac?0:Math.max(0,Math.min(1,(t-a.dfrac)/(b.dfrac-a.dfrac)));return a[key]+(b[key]-a[key])*u;
+}
+const anchorPill=S=>S.anchor==="beam"?pill("ok","✓ measured constant"):S.anchor==="catalogue"?pill("wa","⚠ catalogue estimate"):pill("no","✗ no constant");
+function drawFootprint(S,t){
+  const el=$("#fpchart"),W=560,Hh=400,pad=34,C=S.corners,fl=S.flight;
+  const xs=C.map(p=>p[0]).concat(S.truth.map(p=>p[0])),ys=C.map(p=>p[1]).concat(S.truth.map(p=>p[1]));
+  const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+  const sc=Math.min((W-2*pad)/(x1-x0||1),(Hh-2*pad)/(y1-y0||1)),ox=W/2-sc*(x0+x1)/2,oy=Hh/2+sc*(y0+y1)/2;
+  const P=p=>[ox+sc*p[0],oy-sc*p[1]],svg=s("svg",{viewBox:`0 0 ${W} ${Hh}`,role:"img","aria-label":"Footprint of the selected segment"});
+  svg.append(s("polygon",{points:C.map(p=>P(p).join(",")).join(" "),fill:blue(),"fill-opacity":.09,stroke:col("--text-3"),"stroke-width":1}));
+  const along=C.map(p=>p[0]*fl[0]+p[1]*fl[1]),Ln=Math.max(...along)-Math.min(...along);
+  const pt=u=>[at(S.curve,"x",u),at(S.curve,"y",u)];
+  const seg=(m,c,w,dash)=>{const a=P([m[0]-fl[0]*Ln/2,m[1]-fl[1]*Ln/2]),b=P([m[0]+fl[0]*Ln/2,m[1]+fl[1]*Ln/2]);
+    svg.append(s("line",{x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:c,"stroke-width":w,"stroke-dasharray":dash||"none","stroke-linecap":"round"}));};
+  const n0=pt(0),f0=pt(1);seg(n0,col("--s3"),2.5);seg(f0,col("--s2"),2.5);
+  const np=P(n0),fp=P(f0),lft=np[0]<fp[0];
+  svg.append(s("text",{x:np[0]+(lft?-8:8),y:np[1]+4,"text-anchor":lft?"end":"start"},"near range"));
+  svg.append(s("text",{x:fp[0]+(lft?8:-8),y:fp[1]+4,"text-anchor":lft?"start":"end"},"far range"));
+  S.truth.forEach(p=>{const q=P(p);svg.append(s("circle",{cx:q[0],cy:q[1],r:2,fill:col("--text-3"),opacity:.55}));});
+  const m=pt(t);seg(m,blue(),1.5,"5 4");
+  svg.append(s("line",{x1:np[0],y1:np[1],x2:fp[0],y2:fp[1],stroke:blue(),"stroke-width":2,"stroke-linecap":"round"}));
+  const mp=P(m);svg.append(s("circle",{cx:mp[0],cy:mp[1],r:6,fill:blue(),stroke:col("--surface"),"stroke-width":2}));
+  const c0=P(pt(0.5)),c1=[c0[0]+fl[0]*52,c0[1]-fl[1]*52];
+  svg.append(s("line",{x1:c0[0],y1:c0[1],x2:c1[0],y2:c1[1],stroke:col("--text"),"stroke-width":2}));
+  const ang=Math.atan2(c1[1]-c0[1],c1[0]-c0[0]);
+  svg.append(s("path",{d:`M${c1[0]},${c1[1]}l${-9*Math.cos(ang-.45)},${-9*Math.sin(ang-.45)}M${c1[0]},${c1[1]}l${-9*Math.cos(ang+.45)},${-9*Math.sin(ang+.45)}`,stroke:col("--text"),"stroke-width":2,fill:"none"}));
+  svg.append(s("text",{x:c1[0]+(fl[0]>=0?6:-6),y:c1[1]-4,"text-anchor":fl[0]>=0?"start":"end",class:"val"},"flight "+fmt(S.heading,1)+"°"));
+  svg.append(s("path",{d:"M24,52V22M24,22l-5,9M24,22l5,9",stroke:col("--text-2"),"stroke-width":1.5,fill:"none"}));svg.append(s("text",{x:24,y:16,"text-anchor":"middle"},"N"));
+  const bar=[50,100,200].find(k=>k*sc>60)||200;svg.append(s("line",{x1:pad,x2:pad+bar*sc,y1:Hh-12,y2:Hh-12,stroke:col("--text-2"),"stroke-width":2}));
+  svg.append(s("text",{x:pad+bar*sc+6,y:Hh-8},bar+" km"));
+  el.replaceChildren(svg);
+}
+function drawProfile(S,t){
+  const el=$("#profchart"),W=520,Hh=320,m={l:44,r:12,t:14,b:36},iw=W-m.l-m.r,ih=Hh-m.t-m.b;
+  const main=S.curve.some(c=>c.inc!=null),alt=!!(S.fallback_curve&&S.fallback_curve.some(c=>c.inc!=null));
+  if(!main&&!alt){el.replaceChildren(h("div",{class:"note warn"},"No constant for beam "+S.beam+": there is no L1 truth for it, so incidence and elevation are withheld. The heading is still returned."));return;}
+  const used=main?S.curve:S.fallback_curve,ys=[];used.forEach(c=>ys.push(c.inc,c.ele));S.truth.forEach(p=>ys.push(p[3],p[4]));
+  const f=ys.filter(v=>v!=null),lo=Math.floor(Math.min(...f)/5)*5,hi=Math.ceil(Math.max(...f)/5)*5,X=x=>m.l+iw*x,Y=y=>m.t+ih-ih*(y-lo)/(hi-lo||1);
+  const svg=s("svg",{viewBox:`0 0 ${W} ${Hh}`,role:"img","aria-label":"Incidence and elevation against across-track position"});
+  for(let v=lo;v<=hi;v+=(hi-lo>25?10:5)){svg.append(s("line",{x1:m.l,x2:W-m.r,y1:Y(v),y2:Y(v),stroke:col("--grid")}));svg.append(s("text",{x:m.l-6,y:Y(v)+4,"text-anchor":"end"},v+"°"));}
+  [0,.25,.5,.75,1].forEach(v=>svg.append(s("text",{x:X(v),y:Hh-m.b+16,"text-anchor":"middle"},String(v))));
+  svg.append(s("text",{x:m.l+iw/2,y:Hh-4,"text-anchor":"middle",class:"ttl"},"dfrac: near range 0 → far range 1"));
+  S.truth.forEach(p=>{const x=X(Math.max(0,Math.min(1,p[2])));svg.append(s("circle",{cx:x,cy:Y(p[3]),r:2,fill:blue(),opacity:.28}));svg.append(s("circle",{cx:x,cy:Y(p[4]),r:2,fill:aqua(),opacity:.35}));});
+  const line=(cv,key,color,dash)=>{const pts=cv.filter(c=>c[key]!=null);svg.append(s("path",{d:pts.map((c,i)=>(i?"L":"M")+X(c.dfrac)+","+Y(c[key])).join(""),stroke:color,"stroke-width":2,fill:"none",
+    "stroke-linecap":"round","stroke-linejoin":"round","stroke-dasharray":dash||"none"}));};
+  const color=main?[blue(),aqua()]:[orange(),orange()],dash=main?null:"6 4";
+  line(used,"inc",color[0],dash);line(used,"ele",color[1],main?null:"2 4");
+  const a={inc:at(used,"inc",t),ele:at(used,"ele",t)};
+  svg.append(s("line",{x1:X(t),x2:X(t),y1:m.t,y2:m.t+ih,stroke:col("--text-2"),"stroke-width":1}));
+  [[a.inc,color[0]],[a.ele,color[1]]].forEach(([v,c])=>{if(v!=null)svg.append(s("circle",{cx:X(t),cy:Y(v),r:5.5,fill:c,stroke:col("--surface"),"stroke-width":2}));});
+  const hit=s("rect",{x:m.l,y:m.t,width:iw,height:ih,class:"hit",tabindex:0,"aria-label":"Profile at the chosen position"});
+  hit.addEventListener("pointermove",e=>{const r=hit.getBoundingClientRect(),u=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));
+    showTip(e,"dfrac "+fmt(u,2),[{name:"Incidence",color:color[0],value:fmt(at(used,"inc",u),2)+"°"},{name:"Elevation",color:color[1],value:fmt(at(used,"ele",u),2)+"°"}]);});
+  hit.addEventListener("pointerleave",hideTip);svg.append(hit);
+  const lg=[["Incidence",color[0]],["Elevation",color[1]]].map(([n,c])=>{const i=h("i",{class:"ln"});i.style.background=c;return h("span",{},i,(main?"":"catalogue estimate: ")+n);});
+  el.replaceChildren(svg,h("div",{class:"legend"},...lg,h("span",{},S.truth.length?"dots: L1 truth nodes":"")),
+    main?"":h("div",{class:"note bad"},"No constant for beam "+S.beam+". This is the opt-in estimate from the catalogue integer ("+fmt(S.catalogue_incidence,0)+"°): not validated, ±"+fmt(S.fallback_unc,1)+"°."));
+}
+function readout(S,t){
+  const main=S.curve.some(c=>c.inc!=null),used=main?S.curve:(S.fallback_curve||[]);
+  const inc=at(used,"inc",t),ele=at(used,"ele",t),head=at(S.curve,"head",t),dl=$("#readout");
+  const unc=main?(S.unc_inc!=null?" ± "+fmt(S.unc_inc,2)+"° (held out)":" (no held-out figure: too few products)"):(inc!=null?" ± "+fmt(S.fallback_unc,1)+"° (flagged estimate)":"");
+  const uncE=main?(S.unc_ele!=null?" ± "+fmt(S.unc_ele,2)+"° (held out)":""):(ele!=null?" ± "+fmt(S.fallback_unc,1)+"°":"");
+  const flags=h("span",{});flags.append(anchorPill(S)," ",S.extrapolated?pill("wa","⚠ extrapolated"):pill("ok","✓ in range")," ",S.heading_validated?pill("ok","✓ heading"):pill("wa","⚠ heading"));
+  dl.replaceChildren(
+    h("dt",{},"Position"),h("dd",{},"dfrac "+fmt(t,3)+" ("+fmt(t*S.swath_km,0)+" km from the near range, of "+fmt(S.swath_km,0)+" km)"),
+    h("dt",{},"Incidence"),h("dd",{},inc!=null?h("b",{},fmt(inc,2)+"°"):"withheld",inc!=null?unc:""),
+    h("dt",{},"Elevation"),h("dd",{},ele!=null?h("b",{},fmt(ele,2)+"°"):"withheld",ele!=null?uncE:""),
+    h("dt",{},"Heading here"),h("dd",{},h("b",{},fmt(head,2)+"°"),S.unc_head!=null?" ± "+fmt(S.unc_head,2)+"°":" (not validated)"),
+    h("dt",{},"Product heading"),h("dd",{},fmt(S.heading,2)+"°, offset from the circular-orbit azimuth "+fmt(S.offset,1)+"°"),
+    h("dt",{},"Flags"),h("dd",{},flags,S.n_products?"  "+S.n_products+" truth products for this beam":""));
+  $("#libcheck").textContent="The curves are the library's own answers (estimate_rs2_angles) at 41 positions across this swath, joined linearly; this page does not re-implement the model.";
+}
+function renderExplorer(){const S=D.samples[+sel.value],t=+rng.value;$("#why").textContent=S.why+(S.crosses_dateline?" (This ring spans ±180°.)":"")+(S.look==="Left"?" (Left-looking: the swath is to the left of the flight, so the near range is its right-hand edge.)":"");
+  drawFootprint(S,t);drawProfile(S,t);readout(S,t);}
+sel.addEventListener("change",renderExplorer);rng.addEventListener("input",renderExplorer);
+
+function drawAll(){drawHeight();drawHeading();drawLopo();drawAnchors();drawCoverage();renderExplorer();}
+drawAll();
+new MutationObserver(drawAll).observe(root,{attributes:true,attributeFilter:["data-theme"]});
+matchMedia("(prefers-color-scheme:dark)").addEventListener("change",drawAll);
+
+/* ---- nav highlight ---- */
+const links=[...document.querySelectorAll('nav a[href^="#"]')],secs=links.map(a=>$(a.getAttribute("href")));
+if(window.self!==window.top)root.classList.add("framed");   /* embedded in the docs page */
+const spy=()=>{let k=0;secs.forEach((e,i)=>{if(e.getBoundingClientRect().top<120)k=i;});links.forEach((a,i)=>a.classList.toggle("on",i===k));};
+addEventListener("scroll",spy,{passive:true});
+addEventListener("load",spy);
+})();
+</script>
+</body>
+</html>
